@@ -43,6 +43,11 @@ const JsonNode & ModStateModel::getRepositoryData() const
 	return *repositoryData;
 }
 
+const ModManager & ModStateModel::getModManager() const
+{
+	return *modManager;
+}
+
 ModState ModStateModel::getMod(QString modName) const
 {
 	assert(modName.toLower() == modName);

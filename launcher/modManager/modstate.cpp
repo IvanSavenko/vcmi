@@ -165,11 +165,6 @@ double ModState::getDownloadSizeMegabytes() const
 	return impl.getRepositoryValue("downloadSize").Float();
 }
 
-size_t ModState::getDownloadSizeBytes() const
-{
-	return getDownloadSizeMegabytes() * 1024 * 1024;
-}
-
 QString ModState::getDownloadSizeFormatted() const
 {
 	return QCoreApplication::translate("File size", "%1 MiB").arg(QString::number(getDownloadSizeMegabytes(), 'f', 1));

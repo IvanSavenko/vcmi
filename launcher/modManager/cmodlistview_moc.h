@@ -27,6 +27,7 @@ class ModStateModel;
 class CModFilterModel;
 class CDownloadManager;
 class ModRepositoryLoader;
+class ModInstallTask;
 class QTableWidgetItem;
 
 class ModState;
@@ -43,6 +44,9 @@ class CModListView : public QWidget
 	QPointer<QObject> importOperation;
 	std::unique_ptr<ModRepositoryLoader> repositoryLoader;
 	QTimer repositoryPollTimer;
+	std::unique_ptr<ModInstallTask> installTask;
+	QTimer installPollTimer;
+	QStringList pendingModDownloads; ///< requested while another installation was in progress
 	QString activatingPreset;
 
 	QStringList enqueuedModDownloads;
@@ -65,6 +69,8 @@ class CModListView : public QWidget
 
 	void installDownloadedFiles(QStringList files);
 	void installMods(QStringList archives, bool removeGithubSuffix);
+	/// Updates mod list and presets after installation of provided mods
+	void onModsInstalled(QStringList modNames);
 	void installMaps(QStringList maps);
 	void installSaves(QStringList saves);
 
@@ -147,7 +153,7 @@ protected:
 
 public:
 	void downloadMod(const ModState & mod);
-	void downloadFile(QString file, QUrl url, QString description, qint64 sizeBytes = 0);
+	void downloadFile(QString file, QUrl url, QString description);
 	void installFiles(QStringList mods, bool removeGithubSuffix = false);
 	bool isImportInProgress() const;
 
@@ -168,6 +174,8 @@ private slots:
 	void downloadProgress(QString currentFile, qint64 current, qint64 max);
 	void showDownloadProgress(QString progressBarFormat, qint64 current, qint64 max);
 	void pollRepositoryLoader();
+	void startPendingModDownloads();
+	void pollInstallTask();
 	void onDownloadFileFinished(QString fileName);
 	void extractionProgress(qint64 current, qint64 max);
 	void contentExtractionProgress(QString modName, qint64 current, qint64 max);

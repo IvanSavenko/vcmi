@@ -11,6 +11,8 @@
 
 #include <QVector>
 
+#include "../../lib/modding/ModInstaller.h"
+
 class JsonNode;
 
 class ModStateModel;
@@ -37,6 +39,9 @@ public:
 	void setRepositoryData(const JsonNode & repositoriesList);
 
 	QStringList getErrors();
+
+	/// Returns human-readable description of installation error
+	static QString getInstallErrorText(const ModInstaller::Result & result);
 
 	/// Derives the mod ID from the archive filename, optionally removing GitHub zip suffixes.
 	static QString modIdFromArchivePath(const QString & archivePath, bool removeGithubSuffix = false);

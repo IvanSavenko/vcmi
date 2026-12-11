@@ -31,6 +31,7 @@ public:
 	/// newMods - newly installed mods that are activated together with mods from active preset
 	void reloadLocalState(const QStringList & newMods);
 	const JsonNode & getRepositoryData() const;
+	const ModManager & getModManager() const;
 
 	ModState getMod(QString modName) const;
 	QStringList getAllMods() const;

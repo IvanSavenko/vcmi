@@ -47,7 +47,6 @@ public:
 	int getGithubStars() const;
 
 	double getDownloadSizeMegabytes() const;
-	size_t getDownloadSizeBytes() const;
 	QString getDownloadSizeFormatted() const;
 	QStringList getAuthors() const;
 	QString getContact() const;

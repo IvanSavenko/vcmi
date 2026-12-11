@@ -26,7 +26,7 @@
 
 #include <future>
 
-static QString getErrorText(const ModInstaller::Result & result)
+QString ModStateController::getInstallErrorText(const ModInstaller::Result & result)
 {
 	const QString path = pathToQString(result.path);
 
@@ -135,7 +135,7 @@ bool ModStateController::canUninstallMod(QString modname)
 
 QString ModStateController::getUnmanageableReason(const QString & modname)
 {
-	return getErrorText({ModInstaller().getUnmanageableReason(modname.section('.', 0, 0).toStdString()), {}});
+	return getInstallErrorText({ModInstaller().getUnmanageableReason(modname.section('.', 0, 0).toStdString()), {}});
 }
 
 bool ModStateController::isModManageable(QString modname)
@@ -222,7 +222,7 @@ bool ModStateController::installMod(QString modname, QString archivePath)
 
 	const auto result = futureInstall.get();
 	if(result.error != ModInstaller::EError::NONE)
-		return addError(modname, getErrorText(result));
+		return addError(modname, getInstallErrorText(result));
 	return true;
 }
 

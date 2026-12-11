@@ -41,6 +41,7 @@
 #include "../../lib/json/JsonUtils.h"
 #include "../../lib/modding/CModVersion.h"
 #include "../../lib/modding/ModDescription.h"
+#include "../../lib/modding/ModInstallTask.h"
 #include "../../lib/modding/ModRepositoryLoader.h"
 #include "../../lib/texts/Languages.h"
 
@@ -166,6 +167,8 @@ CModListView::CModListView(QWidget * parent)
 
 	repositoryPollTimer.setInterval(5);
 	connect(&repositoryPollTimer, &QTimer::timeout, this, &CModListView::pollRepositoryLoader);
+	installPollTimer.setInterval(5);
+	connect(&installPollTimer, &QTimer::timeout, this, &CModListView::pollInstallTask);
 
 	modModel->reloadViewModel();
 	if(settings["launcher"]["autoCheckRepositories"].Bool())
@@ -277,7 +280,7 @@ void CModListView::pollRepositoryLoader()
 	if(!repositoryLoader->isFinished())
 	{
 		// progress of mod downloads, if any, is more important
-		if(dlManager == nullptr)
+		if(dlManager == nullptr && installTask == nullptr)
 			showDownloadProgress(tr("Downloading %1. %p% (%v MB out of %m MB) finished").arg(tr("mods repository index")), repositoryLoader->getReceivedBytes(), repositoryLoader->getTotalBytes());
 		return;
 	}
@@ -294,7 +297,7 @@ void CModListView::pollRepositoryLoader()
 		logGlobal->info("Installing repository: ended");
 	}
 
-	Helper::keepScreenOn(dlManager != nullptr || importOperation != nullptr);
+	Helper::keepScreenOn(dlManager != nullptr || installTask != nullptr || importOperation != nullptr);
 	hideProgressBar();
 
 	if(!settings["launcher"]["setupCompleted"].Bool() && !loader->getErrors().empty())
@@ -896,10 +899,94 @@ void CModListView::downloadMod(const ModState & mod)
 		return;
 
 	enqueuedModDownloads.push_back(mod.getID());
-	downloadFile(mod.getID() + ".zip", mod.getDownloadUrl(), mod.getName(), mod.getDownloadSizeBytes());
+	pendingModDownloads.push_back(mod.getID());
+
+	// callers request a mod and its dependencies one by one, all of them are downloaded together
+	QTimer::singleShot(0, this, &CModListView::startPendingModDownloads);
 }
 
-void CModListView::downloadFile(QString file, QUrl url, QString description, qint64 sizeBytes)
+void CModListView::startPendingModDownloads()
+{
+	if(installTask || pendingModDownloads.empty())
+		return;
+
+	TModList mods;
+	for(const auto & mod : pendingModDownloads)
+		mods.push_back(mod.toStdString());
+	pendingModDownloads.clear();
+
+	installTask = std::make_unique<ModInstallTask>(modStateModel->getModManager(), mods);
+	ui->progressWidget->setVisible(true);
+	ui->abortButton->setEnabled(true);
+	Helper::keepScreenOn(true);
+	installPollTimer.start();
+}
+
+void CModListView::pollInstallTask()
+{
+	installTask->poll();
+	const auto progress = installTask->getProgress();
+	const QString modName = QString::fromStdString(progress.currentMod);
+	const QString modDisplayName = modStateModel->isModExists(modName) ? modStateModel->getMod(modName).getName() : modName;
+
+	if(progress.phase == ModInstallTask::EPhase::DOWNLOADING)
+	{
+		if(modName.isEmpty())
+			showDownloadProgress(tr("Downloading %n mods. %p% (%v MB out of %m MB) finished", "", static_cast<int>(installTask->getModsToInstall().size())), progress.done, progress.total);
+		else
+			showDownloadProgress(tr("Downloading %1. %p% (%v MB out of %m MB) finished").arg(modDisplayName), progress.done, progress.total);
+		return;
+	}
+
+	if(progress.phase == ModInstallTask::EPhase::INSTALLING)
+	{
+		ui->abortButton->setEnabled(false);
+		if(progress.stage == ModInstaller::EStage::EXTRACTION)
+			ui->progressBar->setFormat(tr("Installing mod %1").arg(modDisplayName));
+		else
+			ui->progressBar->setFormat(tr("Extracting content.zip (%1/%2) for %3").arg(progress.done).arg(progress.total).arg(modDisplayName));
+		ui->progressBar->setVisible(true);
+		ui->progressBar->setMaximum(std::max<qint64>(1, progress.total));
+		ui->progressBar->setValue(progress.done);
+		return;
+	}
+
+	installPollTimer.stop();
+	const auto task = std::move(installTask);
+
+	for(const auto & mod : task->getModsToInstall())
+		enqueuedModDownloads.removeAll(QString::fromStdString(mod));
+
+	QStringList installedMods;
+	for(const auto & mod : task->getInstalledMods())
+		installedMods.push_back(QString::fromStdString(mod));
+
+	if(!installedMods.empty())
+		onModsInstalled(installedMods);
+
+	QStringList errors;
+	for(const auto & error : task->getDownloadErrors())
+		errors.push_back(QString::fromStdString(error));
+	for(const auto & [mod, result] : task->getFailedInstalls())
+		errors.push_back(QString("%1: %2").arg(QString::fromStdString(mod), ModStateController::getInstallErrorText(result)));
+
+	Helper::keepScreenOn(dlManager != nullptr || repositoryLoader != nullptr || importOperation != nullptr);
+	ui->abortButton->setEnabled(true);
+	hideProgressBar();
+
+	if(task->hasCertificateErrors() && !settings["launcher"]["ignoreSslErrors"].Bool() && askToIgnoreSslErrors())
+	{
+		for(const auto & mod : task->getFailedDownloads())
+			if(modStateModel->isModExists(QString::fromStdString(mod)))
+				downloadMod(modStateModel->getMod(QString::fromStdString(mod)));
+	}
+	else if(!errors.empty())
+		QMessageBox::warning(this, tr("Download failed"), tr("Unable to download all files.\n\nEncountered errors:\n\n") + errors.join("\n"), QMessageBox::Ok, QMessageBox::Ok);
+
+	startPendingModDownloads();
+}
+
+void CModListView::downloadFile(QString file, QUrl url, QString description)
 {
 	if(!dlManager)
 	{
@@ -922,7 +1009,7 @@ void CModListView::downloadFile(QString file, QUrl url, QString description, qin
 		activeDownloadFile = file;
 
 	Helper::keepScreenOn(true);
-	dlManager->downloadFile(url, file, sizeBytes);
+	dlManager->downloadFile(url, file);
 }
 
 void CModListView::downloadProgress(QString currentFile, qint64 current, qint64 max)
@@ -932,19 +1019,11 @@ void CModListView::downloadProgress(QString currentFile, qint64 current, qint64 
 
 	Q_UNUSED(currentFile);
 
-	// progress is summed over all downloads in the batch, which run concurrently
-	const auto batchFiles = enqueuedDownloadDescriptions.keys();
-	const bool batchHasOnlyMods = std::all_of(batchFiles.begin(), batchFiles.end(), [this](const QString & file)
-	{
-		return file.endsWith(".zip") && enqueuedModDownloads.contains(file.chopped(4));
-	});
+	// progress of mod downloads is more important
+	if(installTask)
+		return;
 
-	QString progressBarFormat;
-	if(batchHasOnlyMods && enqueuedModDownloads.size() > 1)
-		progressBarFormat = tr("Downloading %n mods. %p% (%v MB out of %m MB) finished", "", static_cast<int>(enqueuedModDownloads.size()));
-	else
-		progressBarFormat = tr("Downloading %1. %p% (%v MB out of %m MB) finished").arg(enqueuedDownloadDescriptions.value(activeDownloadFile, activeDownloadFile));
-
+	const QString progressBarFormat = tr("Downloading %1. %p% (%v MB out of %m MB) finished").arg(enqueuedDownloadDescriptions.value(activeDownloadFile, activeDownloadFile));
 	showDownloadProgress(progressBarFormat, current, max);
 }
 
@@ -1000,19 +1079,7 @@ void CModListView::downloadFinished(QStringList savedFiles, QStringList failedFi
 	// if all files were d/loaded there should be no errors. And on failure there must be an error
 	assert(failedFiles.empty() == errors.empty());
 
-	QStringList modsToRetry;
-
-	if(dlManager->hasCertificateErrors() && !settings["launcher"]["ignoreSslErrors"].Bool() && askToIgnoreSslErrors())
-	{
-		for(const auto & file : failedFiles)
-		{
-			const QString modName = QFileInfo(file).completeBaseName();
-			if(file.endsWith(".zip", Qt::CaseInsensitive) && enqueuedModDownloads.contains(modName))
-				modsToRetry.push_back(modName);
-		}
-		doInstallFiles = true;
-	}
-	else if(savedFiles.empty())
+	if(savedFiles.empty())
 	{
 		// no successfully downloaded mods
 		EnhancedMessageBox::warning(this, title, firstLine + errors.join("\n"), QDialogButtonBox::Ok, QDialogButtonBox::Ok);
@@ -1031,7 +1098,6 @@ void CModListView::downloadFinished(QStringList savedFiles, QStringList failedFi
 		doInstallFiles = true;
 	}
 
-	enqueuedModDownloads.clear();
 	enqueuedDownloadFiles.clear();
 	enqueuedDownloadDescriptions.clear();
 	activeDownloadFile.clear();
@@ -1044,12 +1110,8 @@ void CModListView::downloadFinished(QStringList savedFiles, QStringList failedFi
 	if(doInstallFiles)
 		installDownloadedFiles(savedFiles);
 
-	Helper::keepScreenOn(repositoryLoader != nullptr || importOperation != nullptr);
+	Helper::keepScreenOn(repositoryLoader != nullptr || installTask != nullptr || importOperation != nullptr);
 	hideProgressBar();
-
-	for(const auto & modName : modsToRetry)
-		if(modStateModel->isModExists(modName))
-			downloadMod(modStateModel->getMod(modName));
 }
 
 void CModListView::installDownloadedFiles(QStringList files)
@@ -1102,7 +1164,7 @@ void CModListView::showExternalProgress(const QString & format, int current, int
 
 void CModListView::hideExternalProgress()
 {
-	if(dlManager == nullptr && repositoryLoader == nullptr && !importOperation)
+	if(dlManager == nullptr && repositoryLoader == nullptr && installTask == nullptr && !importOperation)
 	{
 		ui->progressWidget->setVisible(false);
 		ui->progressBar->setMaximum(0);
@@ -1112,7 +1174,7 @@ void CModListView::hideExternalProgress()
 
 void CModListView::hideProgressBar()
 {
-	if(dlManager == nullptr && repositoryLoader == nullptr && !importOperation) // it was not recreated meanwhile
+	if(dlManager == nullptr && repositoryLoader == nullptr && installTask == nullptr && !importOperation) // it was not recreated meanwhile
 	{
 		ui->progressWidget->setVisible(false);
 		ui->progressBar->setMaximum(0);
@@ -1197,7 +1259,7 @@ void CModListView::installFiles(QStringList files, bool removeGithubSuffix)
 	auto restoreImportUi = vstd::makeScopeGuard([this]()
 	{
 		ui->abortButton->setEnabled(true);
-		Helper::keepScreenOn(dlManager != nullptr);
+		Helper::keepScreenOn(dlManager != nullptr || repositoryLoader != nullptr || installTask != nullptr);
 		hideProgressBar();
 		emit importStateChanged();
 	});
@@ -1528,7 +1590,6 @@ void CModListView::installSaves(QStringList saves)
 void CModListView::installMods(QStringList archives, bool removeGithubSuffix)
 {
 	QStringList modNames;
-	QStringList modsToEnable;
 
 	for(QString archive : archives)
 	{
@@ -1536,6 +1597,28 @@ void CModListView::installMods(QStringList archives, bool removeGithubSuffix)
 
 		modNames.push_back(modName);
 	}
+
+	for(int i = 0; i < modNames.size(); i++)
+	{
+		logGlobal->info("Installing mod '%s'", modNames[i].toStdString());
+		QString modDisplayName = modNames[i];
+		if(modStateModel->isModExists(modNames[i]))
+			modDisplayName = modStateModel->getMod(modNames[i]).getName();
+
+		ui->progressBar->setFormat(tr("Installing mod %1").arg(modDisplayName));
+		ui->progressBar->setRange(0, 0);
+		qApp->processEvents();
+
+		manager->installMod(modNames[i], archives[i]);
+	}
+
+	onModsInstalled(modNames);
+}
+
+void CModListView::onModsInstalled(QStringList modNames)
+{
+	// mod list is not reloaded yet, so it still describes state before installation
+	QStringList modsToEnable;
 
 	if (!activatingPreset.isEmpty())
 	{
@@ -1552,20 +1635,6 @@ void CModListView::installMods(QStringList archives, bool removeGithubSuffix)
 	for(const auto & mod : modStateModel->getAllMods())
 		if(!modStateModel->isSubmod(mod) && modStateModel->isModEnabled(mod))
 			enabledRootModsBefore.push_back(mod);
-
-	for(int i = 0; i < modNames.size(); i++)
-	{
-		logGlobal->info("Installing mod '%s'", modNames[i].toStdString());
-		QString modDisplayName = modNames[i];
-		if(modStateModel->isModExists(modNames[i]))
-			modDisplayName = modStateModel->getMod(modNames[i]).getName();
-
-		ui->progressBar->setFormat(tr("Installing mod %1").arg(modDisplayName));
-		ui->progressBar->setRange(0, 0);
-		qApp->processEvents();
-
-		manager->installMod(modNames[i], archives[i]);
-	}
 
 	reload(modNames.back(), modsToEnable);
 
@@ -1743,7 +1812,9 @@ void CModListView::on_abortButton_clicked()
 	dlManager = nullptr;
 	repositoryPollTimer.stop();
 	repositoryLoader.reset();
-	enqueuedModDownloads.clear();
+	if(installTask)
+		installTask->cancel();
+	pendingModDownloads.clear();
 	enqueuedDownloadFiles.clear();
 	enqueuedDownloadDescriptions.clear();
 	activeDownloadFile.clear();
