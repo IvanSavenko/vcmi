@@ -42,6 +42,7 @@
 #include "../../lib/modding/CModVersion.h"
 #include "../../lib/modding/ModDescription.h"
 #include "../../lib/modding/ModInstallTask.h"
+#include "../../lib/modding/ModManager.h"
 #include "../../lib/modding/ModRepositoryLoader.h"
 #include "../../lib/texts/Languages.h"
 
@@ -915,7 +916,7 @@ void CModListView::startPendingModDownloads()
 		mods.push_back(mod.toStdString());
 	pendingModDownloads.clear();
 
-	installTask = std::make_unique<ModInstallTask>(modStateModel->getModManager(), mods);
+	installTask = std::make_unique<ModInstallTask>(modStateModel->getModManager().getModsStorage(), mods);
 	ui->progressWidget->setVisible(true);
 	ui->abortButton->setEnabled(true);
 	Helper::keepScreenOn(true);

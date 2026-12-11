@@ -20,7 +20,7 @@
 
 namespace fs = boost::filesystem;
 
-ModInstallTask::ModInstallTask(const ModManager & mods, const TModList & modsToInstall, const fs::path & downloadsDirectory, const ModInstaller & installer)
+ModInstallTask::ModInstallTask(const ModsStorage & mods, const TModList & modsToInstall, const fs::path & downloadsDirectory, const ModInstaller & installer)
 	: installer(installer)
 	, modsToInstall(modsToInstall)
 	, queue(std::make_unique<DownloadQueue>(downloadsDirectory))
@@ -33,7 +33,7 @@ ModInstallTask::ModInstallTask(const ModManager & mods, const TModList & modsToI
 
 	for(const auto & modID : modsToInstall)
 	{
-		const auto & mod = mods.getModDescription(modID);
+		const auto & mod = mods.getMod(modID);
 		const std::string & url = mod.getRepositoryValue("download").String();
 
 		// archive name is derived from mod ID

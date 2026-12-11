@@ -9,14 +9,21 @@
  */
 #pragma once
 
+#include "../lib/json/JsonNode.h"
+
 class GameLibrary;
 class ModManager;
 class ModSnapshot;
+class ModsStorage;
 
 /// Owns mod manager of the client and replaces game library of the client with a library of another mod list
 class ClientLibraries : boost::noncopyable
 {
 	std::unique_ptr<ModManager> modManager;
+
+	/// kept apart from mod manager: for installed mods with available update, repository data replaces local mod.json
+	JsonNode repositoryData;
+	std::unique_ptr<ModsStorage> repositoryMods;
 
 	std::atomic<bool> returnRequested = false;
 
@@ -31,6 +38,13 @@ public:
 	~ClientLibraries();
 
 	ModManager & mods();
+
+	/// Installed mods merged with known repository data, to find mods that can be installed. Main thread
+	const ModsStorage & getRepositoryMods();
+	void setRepositoryData(const JsonNode & data);
+
+	/// Finds mods installed or removed since the start and replaces mod manager. Main thread, pregame only
+	void reloadModManager();
 
 	/// Replaces current library with a library of provided mod list, then calls onFinished on main thread. Pregame only
 	void reloadLibrary(const ModSnapshot & mods, const std::function<void(bool success)> & onFinished);

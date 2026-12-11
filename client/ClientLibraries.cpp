@@ -22,12 +22,18 @@
 #include "../lib/ExceptionsCommon.h"
 #include "../lib/GameLibrary.h"
 #include "../lib/modding/CModHandler.h"
+#include "../lib/filesystem/Filesystem.h"
+#include "../lib/modding/ModDescription.h"
 #include "../lib/modding/ModManager.h"
+#include "../lib/modding/ModRepositoryLoader.h"
 #include "../lib/modding/ModSnapshot.h"
 #include "../lib/texts/MetaString.h"
 
 ClientLibraries::ClientLibraries(std::unique_ptr<ModManager> modManager)
 	: modManager(std::move(modManager))
+#ifdef ENABLE_LIBCURL
+	, repositoryData(ModRepositoryLoader::loadCache())
+#endif
 {
 }
 
@@ -41,6 +47,26 @@ ClientLibraries::~ClientLibraries()
 ModManager & ClientLibraries::mods()
 {
 	return *modManager;
+}
+
+const ModsStorage & ClientLibraries::getRepositoryMods()
+{
+	if(!repositoryMods)
+		repositoryMods = std::make_unique<ModsStorage>(ModsState().getInstalledMods(), repositoryData);
+	return *repositoryMods;
+}
+
+void ClientLibraries::setRepositoryData(const JsonNode & data)
+{
+	repositoryData = data;
+	repositoryMods.reset();
+}
+
+void ClientLibraries::reloadModManager()
+{
+	CResourceHandler::get("initial")->updateFilteredFiles([](const std::string &){ return true; });
+	modManager = std::make_unique<ModManager>();
+	repositoryMods.reset();
 }
 
 void ClientLibraries::loadLibrary(const ModSnapshot & mods)

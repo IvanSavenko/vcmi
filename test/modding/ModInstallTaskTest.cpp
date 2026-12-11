@@ -57,7 +57,7 @@ TEST(ModInstallTaskTest, downloadsAndInstallsMods)
 	repository["test-task-missing"] = repositoryMod(server.url("/missing.zip"));
 	ModManager mods(repository, true);
 
-	ModInstallTask task(mods, {"test-task-good", "test-task-broken", "test-task-missing"}, directory / "downloads", ModInstaller(directory / "Mods"));
+	ModInstallTask task(mods.getModsStorage(), {"test-task-good", "test-task-broken", "test-task-missing"}, directory / "downloads", ModInstaller(directory / "Mods"));
 
 	const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
 	while(!task.isFinished() && std::chrono::steady_clock::now() < deadline)

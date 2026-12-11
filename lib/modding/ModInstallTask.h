@@ -17,7 +17,7 @@
 #include <future>
 
 class DownloadQueue;
-class ModManager;
+class ModsStorage;
 
 using TModList = std::vector<TModID>;
 
@@ -42,8 +42,8 @@ public:
 		uint64_t total = 0;
 	};
 
-	/// modsToInstall: root mods known to repository data of provided manager
-	ModInstallTask(const ModManager & mods, const TModList & modsToInstall, const boost::filesystem::path & downloadsDirectory = ModRepositoryLoader::getDownloadsDirectory(), const ModInstaller & installer = ModInstaller());
+	/// modsToInstall: root mods known to repository data of provided storage
+	ModInstallTask(const ModsStorage & mods, const TModList & modsToInstall, const boost::filesystem::path & downloadsDirectory = ModRepositoryLoader::getDownloadsDirectory(), const ModInstaller & installer = ModInstaller());
 	~ModInstallTask();
 
 	void poll();

@@ -22,7 +22,7 @@ using TModList = std::vector<TModID>;
 using TModSet = std::set<TModID>;
 
 /// Provides interface to access list of locally installed mods
-class ModsState : boost::noncopyable
+class DLL_LINKAGE ModsState : boost::noncopyable
 {
 	TModList modList;
 
@@ -99,7 +99,7 @@ public:
 };
 
 /// Provides access to mod properties
-class ModsStorage : boost::noncopyable
+class DLL_LINKAGE ModsStorage : boost::noncopyable
 {
 	std::map<TModID, ModDescription> mods;
 
@@ -115,6 +115,9 @@ public:
 	bool isGameplayRoot(const TModID & rootID) const;
 
 	TModList getAllMods() const;
+
+	/// Returns mods that must be installed to make provided mod available: its root mod and missing dependencies, recursively. Root mods with available update are not included
+	TModList getModsToInstall(const TModID & modID) const;
 };
 
 class ModDependenciesResolver : boost::noncopyable
@@ -168,8 +171,10 @@ public:
 	const ModDescription & getModDescription(const TModID & modID) const;
 	const TModList & getActiveMods() const;
 	TModList getAllMods() const;
-	/// Returns mods that must be installed to make provided mod available: its root mod and missing dependencies, recursively. Root mods with available update are not included
+	/// See ModsStorage::getModsToInstall
 	TModList getModsToInstall(const TModID & modID) const;
+	/// Installed mods merged with repository data provided on construction
+	const ModsStorage & getModsStorage() const;
 
 	bool isModSettingActive(const TModID & rootModID, const TModID & modSettingID) const;
 	std::map<TModID, bool> getModSettings(const TModID & rootModID) const;
