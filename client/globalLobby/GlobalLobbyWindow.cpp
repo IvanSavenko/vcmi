@@ -107,15 +107,6 @@ void GlobalLobbyWindow::doInviteAccount(const std::string & accountID)
 	GAME->server().getGlobalLobby().sendMessage(toSend);
 }
 
-void GlobalLobbyWindow::doJoinRoom(const std::string & roomID)
-{
-	JsonNode toSend;
-	toSend["type"].String() = "joinGameRoom";
-	toSend["gameRoomID"].String() = roomID;
-
-	GAME->server().getGlobalLobby().sendMessage(toSend);
-}
-
 void GlobalLobbyWindow::onGameChatMessage(const std::string & sender, const std::string & message, const std::string & when, const std::string & channelType, const std::string & channelName)
 {
 	if (channelType != currentChannelType || channelName != currentChannelName)

@@ -17,7 +17,6 @@ class CTextBox;
 class FilledTexturePlayerColored;
 class CButton;
 class CToggleGroup;
-class GlobalLobbyWindow;
 class TransparentFilledRectangle;
 class CListBox;
 
@@ -83,6 +82,7 @@ class GlobalLobbyRoomWindow : public CWindowObject
 	void onClose();
 
 public:
-	GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescription, std::function<void()> onJoin, std::function<void()> onCancel = nullptr);
-	GlobalLobbyRoomWindow(GlobalLobbyWindow * window, const std::string & roomUUID);
+	/// modReloadAllowed: join of a room with other mods reloads game library, otherwise such join is blocked
+	GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescription, std::function<void()> onJoin, std::function<void()> onCancel = nullptr, bool modReloadAllowed = false);
+	explicit GlobalLobbyRoomWindow(const std::string & roomUUID);
 };

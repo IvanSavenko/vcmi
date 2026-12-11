@@ -64,7 +64,7 @@ GlobalLobbyWidget::CreateFunc GlobalLobbyWidget::getItemListConstructorFunc(cons
 		const auto & rooms = GAME->server().getGlobalLobby().getActiveRooms();
 
 		if(index < rooms.size())
-			return std::make_shared<GlobalLobbyRoomCard>(this->window, rooms[index]);
+			return std::make_shared<GlobalLobbyRoomCard>(rooms[index]);
 		return std::make_shared<CIntObject>();
 	};
 
@@ -234,9 +234,8 @@ GlobalLobbyAccountCard::GlobalLobbyAccountCard(GlobalLobbyWindow * window, const
 	labelStatus = std::make_shared<CLabel>(5, 30, FONT_SMALL, ETextAlignment::CENTERLEFT, Colors::YELLOW, accountDescription.status);
 }
 
-GlobalLobbyRoomCard::GlobalLobbyRoomCard(GlobalLobbyWindow * window, const GlobalLobbyRoom & roomDescription)
-	: window(window)
-	, roomUUID(roomDescription.gameRoomID)
+GlobalLobbyRoomCard::GlobalLobbyRoomCard(const GlobalLobbyRoom & roomDescription)
+	: roomUUID(roomDescription.gameRoomID)
 {
 	OBJECT_CONSTRUCTION;
 	addUsedEvents(LCLICK);
@@ -270,7 +269,7 @@ GlobalLobbyRoomCard::GlobalLobbyRoomCard(GlobalLobbyWindow * window, const Globa
 
 void GlobalLobbyRoomCard::clickPressed(const Point & cursorPosition)
 {
-	ENGINE->windows().createAndPushWindow<GlobalLobbyRoomWindow>(window, roomUUID);
+	ENGINE->windows().createAndPushWindow<GlobalLobbyRoomWindow>(roomUUID);
 }
 
 GlobalLobbyChannelCard::GlobalLobbyChannelCard(GlobalLobbyWindow * window, const std::string & channelName)

@@ -13,7 +13,6 @@
 
 #include "GlobalLobbyClient.h"
 #include "GlobalLobbyDefines.h"
-#include "GlobalLobbyWindow.h"
 
 #include "../CServerHandler.h"
 #include "../GameEngine.h"
@@ -26,8 +25,11 @@
 #include "../widgets/GraphicalPrimitiveCanvas.h"
 #include "../widgets/ObjectLists.h"
 
+#include "../../lib/mapping/ScenarioMetadata.h"
 #include "../../lib/modding/CModHandler.h"
 #include "../../lib/modding/ModDescription.h"
+#include "../../lib/modding/ModIncompatibility.h"
+#include "../../lib/modding/ModSnapshot.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 #include "../../lib/texts/MetaString.h"
 #include "../../lib/GameLibrary.h"
@@ -67,7 +69,7 @@ GlobalLobbyRoomModCard::GlobalLobbyRoomModCard(const GlobalLobbyRoomModInfo & mo
 	labelStatus = std::make_shared<CLabel>(5, 30, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate("vcmi.lobby.mod.state." + statusToString.at(modInfo.status)));
 }
 
-static std::string getJoinRoomErrorMessage(const GlobalLobbyRoom & roomDescription, const std::vector<GlobalLobbyRoomModInfo> & modVerificationList)
+static std::string getJoinRoomErrorMessage(const GlobalLobbyRoom & roomDescription, bool modsBlockJoin)
 {
 	bool publicRoom = roomDescription.statusID == "public";
 	bool privateRoom = roomDescription.statusID == "private";
@@ -98,26 +100,13 @@ static std::string getJoinRoomErrorMessage(const GlobalLobbyRoom & roomDescripti
 			return "vcmi.lobby.preview.error.invite";
 	}
 
-	for(const auto & mod : modVerificationList)
-	{
-		switch (mod.status)
-		{
-			case ModVerificationStatus::NOT_INSTALLED:
-			case ModVerificationStatus::DISABLED:
-			case ModVerificationStatus::EXCESSIVE:
-				return "vcmi.lobby.preview.error.mods";
-				break;
-			case ModVerificationStatus::VERSION_MISMATCH:
-			case ModVerificationStatus::FULL_MATCH:
-				break;
-			default:
-				assert(0);
-		}
-	}
+	if (modsBlockJoin)
+		return "vcmi.lobby.preview.error.mods";
+
 	return "";
 }
 
-GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescription, std::function<void()> onJoin, std::function<void()> onCancel)
+GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescription, std::function<void()> onJoin, std::function<void()> onCancel, bool modReloadAllowed)
 	: CWindowObject(BORDERED)
 	, onJoinCallback(onJoin)
 	, onCancelCallback(onCancel)
@@ -170,14 +159,37 @@ GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescrip
 	buttonJoin = std::make_shared<CButton>(Point(10, 360), AnimationPath::builtin("MuBchck"), CButton::tooltip(), [this](){ this->onJoin(); }, EShortcut::GLOBAL_ACCEPT);
 	buttonClose = std::make_shared<CButton>(Point(100, 360), AnimationPath::builtin("MuBcanc"), CButton::tooltip(), [this](){ this->onClose(); }, EShortcut::GLOBAL_CANCEL);
 
+	bool modsBlockJoin = std::any_of(modVerificationList.begin(), modVerificationList.end(), [](const GlobalLobbyRoomModInfo & mod)
+	{
+		return mod.status != ModVerificationStatus::VERSION_MISMATCH && mod.status != ModVerificationStatus::FULL_MATCH;
+	});
+	bool reloadNeeded = false;
+
+	if (modReloadAllowed)
+	{
+		const ModSnapshot roomMods = GAME->server().getGlobalLobby().getRoomMods(roomDescription);
+		reloadNeeded = !roomMods.hasSameActiveMods(LIBRARY->modh->getModList());
+		try
+		{
+			ScenarioMetadata::throwIfModsIncompatible(ScenarioMetadata::modsToJson(roomDescription.modList), true, roomMods);
+			modsBlockJoin = false;
+		}
+		catch(const ModIncompatibility &)
+		{
+			modsBlockJoin = true;
+		}
+	}
+
 	MetaString joinStatusText;
-	std::string errorMessage = getJoinRoomErrorMessage(roomDescription, modVerificationList);
+	std::string errorMessage = getJoinRoomErrorMessage(roomDescription, modsBlockJoin);
 	if (!errorMessage.empty())
 	{
 		joinStatusText.appendTextID("vcmi.lobby.preview.error.header");
 		joinStatusText.appendRawString("\n");
 		joinStatusText.appendTextID(errorMessage);
 	}
+	else if (reloadNeeded)
+		joinStatusText.appendTextID("vcmi.lobby.preview.reload");
 	else
 		joinStatusText.appendTextID("vcmi.lobby.preview.allowed");
 
@@ -212,10 +224,12 @@ GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescrip
 	center();
 }
 
-GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(GlobalLobbyWindow * window, const std::string & roomUUID)
+GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const std::string & roomUUID)
 	: GlobalLobbyRoomWindow(
 		GAME->server().getGlobalLobby().getActiveRoomByName(roomUUID),
-		[window, roomUUID]() { window->doJoinRoom(roomUUID); })
+		[room = GAME->server().getGlobalLobby().getActiveRoomByName(roomUUID)]() { GAME->server().getGlobalLobby().joinGameRoom(room); },
+		nullptr,
+		true)
 {
 }
 

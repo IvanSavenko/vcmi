@@ -69,7 +69,6 @@ public:
 
 class GlobalLobbyRoomCard : public CIntObject
 {
-	GlobalLobbyWindow * window;
 	std::string roomUUID;
 
 	std::shared_ptr<TransparentFilledRectangle> backgroundOverlay;
@@ -81,7 +80,7 @@ class GlobalLobbyRoomCard : public CIntObject
 
 	void clickPressed(const Point & cursorPosition) override;
 public:
-	GlobalLobbyRoomCard(GlobalLobbyWindow * window, const GlobalLobbyRoom & roomDescription);
+	explicit GlobalLobbyRoomCard(const GlobalLobbyRoom & roomDescription);
 };
 
 class GlobalLobbyChannelCard : public GlobalLobbyChannelCardBase

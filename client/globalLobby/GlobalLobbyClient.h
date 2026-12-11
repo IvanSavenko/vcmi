@@ -13,6 +13,7 @@
 #include "../../lib/network/NetworkInterface.h"
 
 class JsonNode;
+class ModSnapshot;
 
 class GlobalLobbyLoginWindow;
 class GlobalLobbyWindow;
@@ -95,6 +96,11 @@ public:
 	void sendClientRegister(const std::string & accountName);
 	void sendClientLogin();
 	void sendOpenRoom(const std::string & mode, int playerLimit);
+
+	/// Returns mod list this client needs to play in provided room
+	ModSnapshot getRoomMods(const GlobalLobbyRoom & room) const;
+	/// Joins provided room, reloading game library first if the room uses other mods
+	void joinGameRoom(const GlobalLobbyRoom & room);
 	void addChannel(const std::string & channel);
 	void closeChannel(const std::string & channel);
 

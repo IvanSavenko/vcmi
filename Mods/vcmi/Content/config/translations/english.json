@@ -971,6 +971,7 @@
 	"vcmi.lobby.preview.error.version": "You are using different version of VCMI.",
 	"vcmi.lobby.preview.mods": "Used mods:",
 	"vcmi.lobby.preview.players": "Players:",
+	"vcmi.lobby.preview.reload": "Join the game room? Mods will be changed to match this room.",
 	"vcmi.lobby.preview.subtitle": "Game on %s, hosted by %s",
 	"vcmi.lobby.preview.title": "Join Game Room",
 	"vcmi.lobby.preview.version": "Game version:",
