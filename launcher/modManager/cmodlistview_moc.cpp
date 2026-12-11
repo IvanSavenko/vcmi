@@ -21,7 +21,6 @@
 #include <QInputMethod>
 #endif
 #include <QJsonArray>
-#include <QCryptographicHash>
 #include <QRegularExpression>
 
 #include "modstatemodel.h"
@@ -42,6 +41,7 @@
 #include "../../lib/json/JsonUtils.h"
 #include "../../lib/modding/CModVersion.h"
 #include "../../lib/modding/ModDescription.h"
+#include "../../lib/modding/ModRepositoryLoader.h"
 #include "../../lib/texts/Languages.h"
 
 #include "../../vcmiqt/launcherdirs.h"
@@ -50,8 +50,7 @@
 
 void CModListView::setupModModel()
 {
-	static const QString repositoryCachePath = CLauncherDirs::downloadsPath() + "/repositoryCache.json";
-	const auto &cachedRepositoryData = JsonUtils::jsonFromFile(repositoryCachePath);
+	const auto cachedRepositoryData = ModRepositoryLoader::loadCache();
 
 	modStateModel = std::make_shared<ModStateModel>();
 	if (!cachedRepositoryData.isNull())
@@ -165,6 +164,9 @@ CModListView::CModListView(QWidget * parent)
 	ui->progressWidget->setVisible(false);
 	dlManager = nullptr;
 
+	repositoryPollTimer.setInterval(5);
+	connect(&repositoryPollTimer, &QTimer::timeout, this, &CModListView::pollRepositoryLoader);
+
 	modModel->reloadViewModel();
 	if(settings["launcher"]["autoCheckRepositories"].Bool())
 		loadRepositories();
@@ -255,26 +257,64 @@ void CModListView::reload(const QString & modToSelect, const QStringList & newMo
 
 void CModListView::loadRepositories()
 {
-	accumulatedRepositoryData.clear();
-
-	QStringList repositories;
-
-	if (settings["launcher"]["defaultRepositoryEnabled"].Bool())
-		repositories.push_back(QString::fromStdString(settings["launcher"]["defaultRepositoryURL"].String()));
-
-	if (settings["launcher"]["extraRepositoryEnabled"].Bool())
-		repositories.push_back(QString::fromStdString(settings["launcher"]["extraRepositoryURL"].String()));
-
-	for(const auto & entry : repositories)
+	repositoryLoader = std::make_unique<ModRepositoryLoader>(ModRepositoryLoader::getEnabledRepositories(), true);
+	if(repositoryLoader->isFinished())
 	{
-		if (entry.isEmpty())
-			continue;
+		// no repositories enabled
+		repositoryLoader.reset();
+		return;
+	}
 
-		// URL must be encoded to something else to get rid of symbols illegal in file names
-		auto hashed = QCryptographicHash::hash(entry.toUtf8(), QCryptographicHash::Md5);
-		auto hashedStr = QString::fromUtf8(hashed.toHex());
+	ui->progressWidget->setVisible(true);
+	Helper::keepScreenOn(true);
+	repositoryPollTimer.start();
+}
 
-		downloadFile(hashedStr + ".json", entry, tr("mods repository index"));
+void CModListView::pollRepositoryLoader()
+{
+	repositoryLoader->poll();
+
+	if(!repositoryLoader->isFinished())
+	{
+		// progress of mod downloads, if any, is more important
+		if(dlManager == nullptr)
+			showDownloadProgress(tr("Downloading %1. %p% (%v MB out of %m MB) finished").arg(tr("mods repository index")), repositoryLoader->getReceivedBytes(), repositoryLoader->getTotalBytes());
+		return;
+	}
+
+	repositoryPollTimer.stop();
+	const auto loader = std::move(repositoryLoader);
+
+	if(!loader->getResult().isNull())
+	{
+		logGlobal->info("Installing repository: started");
+		manager->setRepositoryData(loader->getResult());
+		modModel->reloadViewModel();
+		ModRepositoryLoader::saveCache(modStateModel->getRepositoryData());
+		logGlobal->info("Installing repository: ended");
+	}
+
+	Helper::keepScreenOn(dlManager != nullptr || importOperation != nullptr);
+	hideProgressBar();
+
+	if(!settings["launcher"]["setupCompleted"].Bool() && !loader->getErrors().empty())
+	{
+		logGlobal->warn("Failed to update mod repositories during first launch: %s", boost::algorithm::join(loader->getErrors(), "; "));
+		return;
+	}
+
+	if(loader->hasCertificateErrors() && !settings["launcher"]["ignoreSslErrors"].Bool() && askToIgnoreSslErrors())
+	{
+		loadRepositories();
+		return;
+	}
+
+	if(!loader->getErrors().empty())
+	{
+		QStringList errors;
+		for(const auto & error : loader->getErrors())
+			errors.push_back(QString::fromStdString(error));
+		EnhancedMessageBox::warning(this, tr("Download failed"), tr("Unable to download all files.\n\nEncountered errors:\n\n") + errors.join("\n"), QDialogButtonBox::Ok, QDialogButtonBox::Ok);
 	}
 }
 
@@ -892,8 +932,6 @@ void CModListView::downloadProgress(QString currentFile, qint64 current, qint64 
 
 	Q_UNUSED(currentFile);
 
-	const auto toMegabytes = [](qint64 bytes){ return QString::number(bytes / (1024.0 * 1024.0), 'f', 1); };
-
 	// progress is summed over all downloads in the batch, which run concurrently
 	const auto batchFiles = enqueuedDownloadDescriptions.keys();
 	const bool batchHasOnlyMods = std::all_of(batchFiles.begin(), batchFiles.end(), [this](const QString & file)
@@ -906,6 +944,13 @@ void CModListView::downloadProgress(QString currentFile, qint64 current, qint64 
 		progressBarFormat = tr("Downloading %n mods. %p% (%v MB out of %m MB) finished", "", static_cast<int>(enqueuedModDownloads.size()));
 	else
 		progressBarFormat = tr("Downloading %1. %p% (%v MB out of %m MB) finished").arg(enqueuedDownloadDescriptions.value(activeDownloadFile, activeDownloadFile));
+
+	showDownloadProgress(progressBarFormat, current, max);
+}
+
+void CModListView::showDownloadProgress(QString progressBarFormat, qint64 current, qint64 max)
+{
+	const auto toMegabytes = [](qint64 bytes){ return QString::number(bytes / (1024.0 * 1024.0), 'f', 1); };
 
 	// text shows megabytes, but %v and %m of progress bar would show its range, which is in kilobytes
 	progressBarFormat
@@ -955,27 +1000,17 @@ void CModListView::downloadFinished(QStringList savedFiles, QStringList failedFi
 	// if all files were d/loaded there should be no errors. And on failure there must be an error
 	assert(failedFiles.empty() == errors.empty());
 
-	bool retryRepositories = false;
 	QStringList modsToRetry;
-	const bool firstLaunch = !settings["launcher"]["setupCompleted"].Bool();
 
-	if(firstLaunch && !failedFiles.empty())
-	{
-		logGlobal->warn("Failed to update mod repositories during first launch: %s", errors.join("; ").toStdString());
-		doInstallFiles = !savedFiles.empty();
-	}
-	else if(dlManager->hasCertificateErrors() && !settings["launcher"]["ignoreSslErrors"].Bool() && askToIgnoreSslErrors())
+	if(dlManager->hasCertificateErrors() && !settings["launcher"]["ignoreSslErrors"].Bool() && askToIgnoreSslErrors())
 	{
 		for(const auto & file : failedFiles)
 		{
 			const QString modName = QFileInfo(file).completeBaseName();
 			if(file.endsWith(".zip", Qt::CaseInsensitive) && enqueuedModDownloads.contains(modName))
 				modsToRetry.push_back(modName);
-			else
-				retryRepositories = true;
 		}
-		// repository refresh downloads all repository files again, so files that it would download must not be installed now
-		doInstallFiles = !retryRepositories;
+		doInstallFiles = true;
 	}
 	else if(savedFiles.empty())
 	{
@@ -1009,11 +1044,8 @@ void CModListView::downloadFinished(QStringList savedFiles, QStringList failedFi
 	if(doInstallFiles)
 		installDownloadedFiles(savedFiles);
 
-	Helper::keepScreenOn(dlManager != nullptr || importOperation != nullptr);
+	Helper::keepScreenOn(repositoryLoader != nullptr || importOperation != nullptr);
 	hideProgressBar();
-
-	if(retryRepositories)
-		loadRepositories();
 
 	for(const auto & modName : modsToRetry)
 		if(modStateModel->isModExists(modName))
@@ -1070,7 +1102,7 @@ void CModListView::showExternalProgress(const QString & format, int current, int
 
 void CModListView::hideExternalProgress()
 {
-	if(dlManager == nullptr && !importOperation)
+	if(dlManager == nullptr && repositoryLoader == nullptr && !importOperation)
 	{
 		ui->progressWidget->setVisible(false);
 		ui->progressBar->setMaximum(0);
@@ -1080,7 +1112,7 @@ void CModListView::hideExternalProgress()
 
 void CModListView::hideProgressBar()
 {
-	if(dlManager == nullptr && !importOperation) // it was not recreated meanwhile
+	if(dlManager == nullptr && repositoryLoader == nullptr && !importOperation) // it was not recreated meanwhile
 	{
 		ui->progressWidget->setVisible(false);
 		ui->progressBar->setMaximum(0);
@@ -1191,7 +1223,6 @@ void CModListView::installFiles(QStringList files, bool removeGithubSuffix)
 	QStringList saves;
 	QStringList images;
 	QStringList exe;
-	bool repositoryFilesEnqueued = false;
 
 	for(QString filename : files)
 	{
@@ -1230,81 +1261,8 @@ void CModListView::installFiles(QStringList files, bool removeGithubSuffix)
 			saves.push_back(filename);
 		if(realFilename.endsWith(".exe", Qt::CaseInsensitive))
 			exe.push_back(filename);
-		else if(realFilename.endsWith(".json", Qt::CaseInsensitive))
-		{
-			//download and merge additional files
-			JsonNode repoData = JsonUtils::jsonFromFile(filename);
-			if(repoData["name"].isNull())
-			{
-				// MODS COMPATIBILITY: in 1.6, repository list contains mod list directly, in 1.7 it is located in 'availableMods' node
-				const auto & availableRepositoryMods = repoData["availableMods"].isNull() ? repoData : repoData["availableMods"];
-
-				// This is main repository index. Download all referenced mods
-				for(const auto & [modName, modJson] : availableRepositoryMods.Struct())
-				{
-					auto modNameLower = boost::algorithm::to_lower_copy(modName);
-
-					// plain string is URL to mod.json, which is expected to provide all other fields
-					JsonNode modEntry;
-					if(modJson.isString())
-						modEntry["mod"] = modJson;
-					else
-						modEntry = modJson;
-
-					auto modJsonUrl = std::as_const(modEntry)["mod"];
-					auto modDescriptionUrl = std::as_const(modEntry)["descriptionURL"];
-					if(!modJsonUrl.isNull())
-					{
-						downloadFile(QString::fromStdString(modName + ".json"), QString::fromStdString(modJsonUrl.String()), tr("mods repository index"));
-						repositoryFilesEnqueued = true;
-					}
-					if(!modDescriptionUrl.isNull())
-					{
-						downloadFile(QString::fromStdString(modName + ".md"), QString::fromStdString(modDescriptionUrl.String()), tr("mods repository index"));
-						repositoryFilesEnqueued = true;
-					}
-
-					accumulatedRepositoryData[modNameLower] = modEntry;
-				}
-			}
-			else
-			{
-				// This is json of a single mod. Extract name of mod and add it to repo
-				auto modName = QFileInfo(realFilename).completeBaseName().toStdString();
-				auto modNameLower = boost::algorithm::to_lower_copy(modName);
-				JsonUtils::merge(accumulatedRepositoryData[modNameLower], repoData);
-			}
-		}
 		else if(realFilename.endsWith(".png", Qt::CaseInsensitive))
 			images.push_back(filename);
-		else if(realFilename.endsWith(".md", Qt::CaseInsensitive))
-		{
-			// This is description of a single mod. Extract name of mod and add it to index
-			auto modName = QFileInfo(realFilename).completeBaseName().toStdString();
-			auto modNameLower = boost::algorithm::to_lower_copy(modName);
-			QFile file(realFilename);
-			if(file.open(QFile::ReadOnly))
-			{
-				const auto data = file.readAll();
-				std::string modDescriptions(data.data(), data.size());
-				ModDescription::mergeModDescriptions(accumulatedRepositoryData[modNameLower], modDescriptions);
-			}
-			else
-				logGlobal->error("Failed to open file %s. Reason: %s", qUtf8Printable(filename), qUtf8Printable(file.errorString()));
-		}
-
-	}
-
-	if (!accumulatedRepositoryData.isNull() && !repositoryFilesEnqueued)
-	{
-		logGlobal->info("Installing repository: started");
-		manager->setRepositoryData(accumulatedRepositoryData);
-		modModel->reloadViewModel();
-		accumulatedRepositoryData.clear();
-
-		static const QString repositoryCachePath = CLauncherDirs::downloadsPath() + "/repositoryCache.json";
-		JsonUtils::jsonToFile(repositoryCachePath, modStateModel->getRepositoryData());
-		logGlobal->info("Installing repository: ended");
 	}
 
 	if(!mods.empty())
@@ -1783,6 +1741,8 @@ void CModListView::on_abortButton_clicked()
 
 	delete dlManager;
 	dlManager = nullptr;
+	repositoryPollTimer.stop();
+	repositoryLoader.reset();
 	enqueuedModDownloads.clear();
 	enqueuedDownloadFiles.clear();
 	enqueuedDownloadDescriptions.clear();

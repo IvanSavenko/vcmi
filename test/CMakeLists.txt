@@ -86,6 +86,7 @@ set(test_SRCS
 		modding/ModDescriptionTest.cpp
 		modding/ModInstallerTest.cpp
 		modding/ModManagerTest.cpp
+		modding/ModRepositoryLoaderTest.cpp
 		modding/ModSnapshotTest.cpp
 
 		quest/QuestTest.cpp

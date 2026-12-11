@@ -11,6 +11,7 @@
 
 #include "../StdInc.h"
 #include "../../lib/CConfigHandler.h"
+#include <QTimer>
 
 #include <QPointer>
 
@@ -25,6 +26,7 @@ class ModStateItemModel;
 class ModStateModel;
 class CModFilterModel;
 class CDownloadManager;
+class ModRepositoryLoader;
 class QTableWidgetItem;
 
 class ModState;
@@ -39,7 +41,8 @@ class CModListView : public QWidget
 	CModFilterModel * filterModel;
 	CDownloadManager * dlManager;
 	QPointer<QObject> importOperation;
-	JsonNode accumulatedRepositoryData;
+	std::unique_ptr<ModRepositoryLoader> repositoryLoader;
+	QTimer repositoryPollTimer;
 	QString activatingPreset;
 
 	QStringList enqueuedModDownloads;
@@ -163,6 +166,8 @@ private slots:
 	void dataChanged(const QModelIndex & topleft, const QModelIndex & bottomRight);
 	void modSelected(const QModelIndex & current, const QModelIndex & previous);
 	void downloadProgress(QString currentFile, qint64 current, qint64 max);
+	void showDownloadProgress(QString progressBarFormat, qint64 current, qint64 max);
+	void pollRepositoryLoader();
 	void onDownloadFileFinished(QString fileName);
 	void extractionProgress(qint64 current, qint64 max);
 	void contentExtractionProgress(QString modName, qint64 current, qint64 max);

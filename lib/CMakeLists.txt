@@ -225,6 +225,7 @@ set(lib_MAIN_SRCS
 	modding/ModIncompatibility.cpp
 	modding/ModInstaller.cpp
 	modding/ModManager.cpp
+	modding/ModRepositoryLoader.cpp
 	modding/ModSnapshot.cpp
 	modding/ModUtility.cpp
 	modding/ModVerificationInfo.cpp
@@ -710,6 +711,7 @@ set(lib_MAIN_HEADERS
 	modding/ModIncompatibility.h
 	modding/ModInstaller.h
 	modding/ModManager.h
+	modding/ModRepositoryLoader.h
 	modding/ModSnapshot.h
 	modding/ModScope.h
 	modding/ModUtility.h
