@@ -17,6 +17,7 @@
 #include "GlobalLobbyWindow.h"
 
 #include "../CServerHandler.h"
+#include "../ClientLibraries.h"
 #include "../GameEngine.h"
 #include "../GameInstance.h"
 #include "../gui/WindowHandler.h"
@@ -26,6 +27,10 @@
 
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/json/JsonValidator.h"
+#include "../../lib/mapping/ScenarioMetadata.h"
+#include "../../lib/modding/CModHandler.h"
+#include "../../lib/modding/ModManager.h"
+#include "../../lib/modding/ModSnapshot.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 #include "../../lib/texts/Languages.h"
 #include "../../lib/texts/MetaString.h"
@@ -155,6 +160,10 @@ void GlobalLobbyClient::receiveOperationFailed(const JsonNode & json)
 		loginWindowPtr->onConnectionFailed(json["reason"].String());
 		return;
 	}
+
+	// failed join may leave client on mods of that room, see joinGameRoom
+	if(!GAME->server().inGame())
+		GAME->libraries().requestReturnToHomeLibrary();
 
 	// e.g. room became full or was closed before join request reached the lobby
 	MetaString message;
@@ -552,6 +561,40 @@ const std::vector<std::string> & GlobalLobbyClient::getActiveChannels() const
 const std::vector<GlobalLobbyRoom> & GlobalLobbyClient::getMatchesHistory() const
 {
 	return matchesHistory;
+}
+
+ModSnapshot GlobalLobbyClient::getRoomMods(const GlobalLobbyRoom & room) const
+{
+	// room lists every active mod of the host that affects gameplay
+	return GAME->libraries().mods().createSnapshot(ScenarioMetadata::modsToJson(room.modList), true);
+}
+
+void GlobalLobbyClient::joinGameRoom(const GlobalLobbyRoom & room)
+{
+	const auto sendJoin = [this, roomID = room.gameRoomID]()
+	{
+		JsonNode toSend;
+		toSend["type"].String() = "joinGameRoom";
+		toSend["gameRoomID"].String() = roomID;
+		sendMessage(toSend);
+	};
+
+	const ModSnapshot roomMods = getRoomMods(room);
+	if(roomMods.hasSameActiveMods(LIBRARY->modh->getModList()))
+		return sendJoin();
+
+	// reload before join request: lobby reserves a slot and host opens proxy connection as soon as join is accepted
+	const size_t tab = GAME->mainmenu()->menu->getActiveTab();
+	GAME->libraries().reloadLibrary(roomMods, [this, tab, sendJoin](bool success)
+	{
+		// reload has closed all windows
+		GAME->server().showMainMenu();
+		GAME->mainmenu()->menu->switchToTab(tab);
+		activateInterface();
+
+		if(success)
+			sendJoin();
+	});
 }
 
 const GlobalLobbyRoom & GlobalLobbyClient::getActiveRoomByName(const std::string & roomUUID) const
