@@ -296,6 +296,14 @@ bool ZipArchive::extract(const boost::filesystem::path & where, const std::strin
 	const bool isUtf8Filename = (info.flag & ZIP_UTF8_FILENAME_FLAG) != 0;
 
 	const boost::filesystem::path relativeName = zipFilenameToFilesystemPath(file, isUtf8Filename);
+
+	// such entries would be written outside of target directory
+	if(relativeName.has_root_path() || std::any_of(relativeName.begin(), relativeName.end(), [](const auto & part){ return part == ".."; }))
+	{
+		logGlobal->error("Refusing to extract '%s': path leaves target directory", file);
+		return false;
+	}
+
 	const boost::filesystem::path fullName = where / relativeName;
 	const boost::filesystem::path fullPath = fullName.parent_path();
 

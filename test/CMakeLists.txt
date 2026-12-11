@@ -42,6 +42,7 @@ set(test_SRCS
 
 		filesystem/FilesystemTest.cpp
 		filesystem/SavegamePathTest.cpp
+		filesystem/ZipArchiveTest.cpp
 
 		game/BattleSpellCastTest.cpp
 		game/HeroLevelUpTest.cpp
