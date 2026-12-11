@@ -51,6 +51,8 @@ public:
 
 	bool isSubmod(QString modname);
 	QString getTopParent(QString modname) const;
+	/// Returns mods that must be installed to make provided mod available, see ModManager::getModsToInstall
+	QStringList getModsToInstall(QString modname) const;
 
 	void createNewPreset(const QString & presetName);
 	void deletePreset(const QString & presetName);

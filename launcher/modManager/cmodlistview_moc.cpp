@@ -497,7 +497,7 @@ QString CModListView::genModInfoText(const ModState & mod)
 
 	QString notes;
 
-	QStringList notInstalledDependencies = this->getModsToInstall(mod.getID());
+	QStringList notInstalledDependencies = modStateModel->getModsToInstall(mod.getID());
 	QStringList unavailableDependencies = this->findUnavailableMods(notInstalledDependencies);
 
 	if (mod.isInstalled())
@@ -560,7 +560,7 @@ auto CModListView::buttonEnabledState(QString modName, ModState & mod)
 		bool repositoryEnabled;
 	} res;
 
-	QStringList notInstalledDependencies = getModsToInstall(modName);
+	QStringList notInstalledDependencies = modStateModel->getModsToInstall(modName);
 	QStringList unavailableDependencies = findUnavailableMods(notInstalledDependencies);
 	bool translationMismatch = mod.isTranslation() && Languages::getPreferredLanguage() != mod.getBaseLanguage().toStdString();
 	bool modIsBeingDownloaded = enqueuedModDownloads.contains(mod.getID());
@@ -783,49 +783,6 @@ void CModListView::disableModByName(QString modName)
 	modModel->modChanged(modName);
 }
 
-QStringList CModListView::getModsToInstall(QString mod)
-{
-	QStringList result;
-	QStringList candidates;
-	QStringList processed;
-
-	candidates.push_back(mod);
-	while (!candidates.empty())
-	{
-		QString potentialToInstall = candidates.back();
-		candidates.pop_back();
-		processed.push_back(potentialToInstall);
-
-		if (modStateModel->isSubmod(potentialToInstall))
-		{
-			QString topParent = modStateModel->getTopParent(potentialToInstall);
-			if (modStateModel->isModInstalled(topParent))
-			{
-				if (modStateModel->isModUpdateAvailable(topParent))
-					potentialToInstall = modStateModel->getTopParent(potentialToInstall);
-				// else - potentially broken mod that depends on non-existing submod
-			}
-			else
-				potentialToInstall = modStateModel->getTopParent(potentialToInstall);
-		}
-
-		if (!modStateModel->isModInstalled(potentialToInstall))
-			result.push_back(potentialToInstall);
-
-		if (modStateModel->isModExists(potentialToInstall))
-		{
-			QStringList dependencies = modStateModel->getMod(potentialToInstall).getDependencies();
-			for (const auto & dependency : dependencies)
-			{
-				if (!processed.contains(dependency) && !candidates.contains(dependency))
-					candidates.push_back(dependency);
-			}
-		}
-	}
-	result.removeDuplicates();
-	return result;
-}
-
 void CModListView::on_updateButton_clicked()
 {
 	QModelIndex selectedMod = ui->allModsView->currentIndex();
@@ -854,7 +811,7 @@ void CModListView::doUpdateMod(const QString & modName)
 	if(targetMod.isUpdateAvailable())
 		downloadMod(targetMod);
 
-	for(const auto & name : getModsToInstall(modName))
+	for(const auto & name : modStateModel->getModsToInstall(modName))
 	{
 		auto mod = modStateModel->getMod(name);
 		// update required mod, install missing (can be new dependency)
@@ -1674,7 +1631,7 @@ void CModListView::installMods(QStringList archives, bool removeGithubSuffix)
 			for(const auto & modID : modsToEnable)
 			{
 				QStringList missing;
-				for(const auto & dep : getModsToInstall(modID))
+				for(const auto & dep : modStateModel->getModsToInstall(modID))
 					if(dep != modID)
 						missing.push_back(dep);
 				if(!missing.isEmpty())
@@ -1930,7 +1887,7 @@ void CModListView::on_screenshotsList_clicked(const QModelIndex & index)
 
 void CModListView::doInstallMod(const QString & modName)
 {
-	for(const auto & name : getModsToInstall(modName))
+	for(const auto & name : modStateModel->getModsToInstall(modName))
 	{
 		auto mod = modStateModel->getMod(name);
 		if(mod.isAvailable())
@@ -2020,7 +1977,7 @@ QStringList CModListView::getUpdateableMods()
 		if (!mod.isUpdateAvailable() || !manager->isModManageable(modName))
 			continue;
 
-		QStringList notInstalledDependencies = getModsToInstall(mod.getID());
+		QStringList notInstalledDependencies = modStateModel->getModsToInstall(mod.getID());
 		QStringList unavailableDependencies = findUnavailableMods(notInstalledDependencies);
 
 		if (unavailableDependencies.empty())
@@ -2056,7 +2013,7 @@ void CModListView::on_allModsView_doubleClicked(const QModelIndex &index)
 	auto modName = index.data(ModRoles::ModNameRole).toString();
 	auto mod = modStateModel->getMod(modName);
 
-	QStringList notInstalledDependencies = this->getModsToInstall(mod.getID());
+	QStringList notInstalledDependencies = modStateModel->getModsToInstall(mod.getID());
 	QStringList unavailableDependencies = this->findUnavailableMods(notInstalledDependencies);
 
 	if(unavailableDependencies.empty() && mod.isAvailable() && !mod.isSubmod())

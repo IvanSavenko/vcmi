@@ -114,3 +114,30 @@ TEST(ModManagerTest, activatedPresetHasSettingsForInstalledSubmods)
 	mods.activatePreset(originalPreset);
 	mods.deletePreset("submod-settings-test");
 }
+
+TEST(ModManagerTest, modsToInstallIncludeMissingRootsAndDependencies)
+{
+	const auto repositoryMod = [](const std::string & version, const std::vector<std::string> & depends)
+	{
+		JsonNode mod;
+		mod["name"].String() = "repository mod";
+		mod["modType"].String() = "Mechanics";
+		mod["version"].String() = version;
+		for(const auto & dependency : depends)
+			mod["depends"].Vector().emplace_back(dependency);
+		return mod;
+	};
+
+	JsonNode repository;
+	repository["test-repo-a"] = repositoryMod("1.0", {"test-repo-b", "test-gameplay"});
+	repository["test-repo-b"] = repositoryMod("1.0", {"test-repo-c.submod"});
+	repository["test-repo-c"] = repositoryMod("1.0", {});
+	repository["test-gameplay"] = repositoryMod("99.0", {}); // installed, with update available
+
+	ModManager mods(repository, true);
+	TModList result = mods.getModsToInstall("test-repo-a");
+	std::sort(result.begin(), result.end());
+
+	EXPECT_EQ(result, TModList({"test-repo-a", "test-repo-b", "test-repo-c"}));
+	EXPECT_TRUE(mods.getModsToInstall("test-gameplay").empty());
+}

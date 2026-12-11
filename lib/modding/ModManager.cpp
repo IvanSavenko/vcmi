@@ -628,6 +628,45 @@ TModList ModManager::getAllMods() const
 	return modsStorage->getAllMods();
 }
 
+TModList ModManager::getModsToInstall(const TModID & modID) const
+{
+	const TModList allMods = getAllMods();
+	const auto exists = [&allMods](const TModID & mod){ return vstd::contains(allMods, mod); };
+	const auto isInstalled = [&](const TModID & mod){ return exists(mod) && getModDescription(mod).isInstalled(); };
+
+	TModList result;
+	TModList candidates = {modID};
+	std::set<TModID> processed;
+
+	while(!candidates.empty())
+	{
+		TModID potentialToInstall = candidates.back();
+		candidates.pop_back();
+		processed.insert(potentialToInstall);
+
+		const auto dotPos = potentialToInstall.find('.');
+		if(dotPos != std::string::npos)
+		{
+			// submods are installed together with their root mod
+			const TModID topParent = potentialToInstall.substr(0, dotPos);
+			if(!isInstalled(topParent) || getModDescription(topParent).isUpdateAvailable())
+				potentialToInstall = topParent;
+			// otherwise - potentially broken mod that depends on non-existing submod
+		}
+
+		if(!isInstalled(potentialToInstall) && !vstd::contains(result, potentialToInstall))
+			result.push_back(potentialToInstall);
+
+		if(!exists(potentialToInstall))
+			continue;
+
+		for(const auto & dependency : getModDescription(potentialToInstall).getDependencies())
+			if(!processed.count(dependency) && !vstd::contains(candidates, dependency))
+				candidates.push_back(dependency);
+	}
+	return result;
+}
+
 double ModManager::getInstalledModSizeMegabytes(const TModID & modName) const
 {
 	return modsState->getInstalledModSizeMegabytes(modName);

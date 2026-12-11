@@ -168,6 +168,8 @@ public:
 	const ModDescription & getModDescription(const TModID & modID) const;
 	const TModList & getActiveMods() const;
 	TModList getAllMods() const;
+	/// Returns mods that must be installed to make provided mod available: its root mod and missing dependencies, recursively. Root mods with available update are not included
+	TModList getModsToInstall(const TModID & modID) const;
 
 	bool isModSettingActive(const TModID & rootModID, const TModID & modSettingID) const;
 	std::map<TModID, bool> getModSettings(const TModID & rootModID) const;

@@ -183,3 +183,8 @@ std::tuple<QString, QStringList> ModStateModel::importPreset(const JsonNode & da
 
 	return {QString::fromStdString(presetName), stringListStdToQt(modList)};
 }
+
+QStringList ModStateModel::getModsToInstall(QString modname) const
+{
+	return stringListStdToQt(modManager->getModsToInstall(modname.toStdString()));
+}
