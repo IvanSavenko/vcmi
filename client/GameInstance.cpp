@@ -20,6 +20,7 @@
 #include "gui/WindowHandler.h"
 #include "mapView/mapHandler.h"
 #include "globalLobby/GlobalLobbyClient.h"
+#include "globalLobby/GlobalLobbyWindow.h"
 #include "mainmenu/CMainMenu.h"
 #include "gui/CursorHandler.h"
 #include "media/IMusicPlayer.h"
@@ -188,9 +189,14 @@ void GameInstance::onGlobalLobbyInterfaceActivated()
 
 void GameInstance::onUpdate()
 {
-	// main menu with nothing above it: lobby, game, epilogue and their message windows are gone
-	if (librariesInstance->isReturnRequested() && mainMenuInstance && ENGINE->windows().isTopWindow(mainMenuInstance->menu) && !serverInstance->logicConnection)
-		returnToHomeLibrary();
+	// main menu or online lobby with nothing above it: lobby, game, epilogue and their message windows are gone
+	if (librariesInstance->isReturnRequested() && mainMenuInstance && !serverInstance->logicConnection)
+	{
+		// player who left a room of online lobby may host a game next and expects own mods there
+		const bool globalLobbyOnTop = ENGINE->windows().topWindow<GlobalLobbyWindow>() != nullptr;
+		if (globalLobbyOnTop || ENGINE->windows().isTopWindow(mainMenuInstance->menu))
+			returnToHomeLibrary(globalLobbyOnTop);
+	}
 
 	if (interfaceInstance)
 		interfaceInstance->update();
@@ -227,13 +233,15 @@ bool GameInstance::wantsFrameRendered()
 	return true;
 }
 
-void GameInstance::returnToHomeLibrary()
+void GameInstance::returnToHomeLibrary(bool reopenGlobalLobby)
 {
 	const size_t tab = mainMenuInstance->menu->getActiveTab();
-	librariesInstance->returnToHomeLibrary([this, tab](bool success)
+	librariesInstance->returnToHomeLibrary([this, tab, reopenGlobalLobby](bool success)
 	{
 		serverInstance->showMainMenu();
 		mainmenu()->menu->switchToTab(tab);
+		if (reopenGlobalLobby)
+			serverInstance->getGlobalLobby().activateInterface();
 	});
 }
 
