@@ -223,6 +223,7 @@ set(lib_MAIN_SRCS
 	modding/IdentifierStorage.cpp
 	modding/ModDescription.cpp
 	modding/ModIncompatibility.cpp
+	modding/ModInstaller.cpp
 	modding/ModManager.cpp
 	modding/ModSnapshot.cpp
 	modding/ModUtility.cpp
@@ -707,6 +708,7 @@ set(lib_MAIN_HEADERS
 	modding/IdentifierStorage.h
 	modding/ModDescription.h
 	modding/ModIncompatibility.h
+	modding/ModInstaller.h
 	modding/ModManager.h
 	modding/ModSnapshot.h
 	modding/ModScope.h

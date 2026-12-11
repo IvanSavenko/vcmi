@@ -24,16 +24,11 @@ class ModStateController : public QObject, public boost::noncopyable
 	// check-free version of public method
 	bool doUninstallMod(QString mod);
 
-	static QString getStagingPath(const QString & modname);
-	static QString getBackupPath(const QString & modname);
-	/// Returns directory of a mod located in user Mods directory, matched case-insensitively, or empty string if none
-	static QString findModDirectory(const QString & modname);
 	/// Returns human-readable reason why mod can not be uninstalled or updated, or empty string if it can
 	static QString getUnmanageableReason(const QString & modname);
 
 	QStringList recentErrors;
 	bool addError(QString modname, QString message);
-	bool removeModDir(QString mod);
 
 public:
 	ModStateController(std::shared_ptr<ModStateModel> modList);
