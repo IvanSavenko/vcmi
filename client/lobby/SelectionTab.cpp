@@ -16,6 +16,7 @@
 
 #include "../CPlayerInterface.h"
 #include "../CServerHandler.h"
+#include "../ClientLibraries.h"
 #include "../GameChatHandler.h"
 #include "../GameEngine.h"
 #include "../GameInstance.h"
@@ -32,6 +33,7 @@
 #include "../windows/GUIClasses.h"
 #include "../windows/InfoWindows.h"
 #include "../windows/CMapOverview.h"
+#include "../windows/ModInstallWindow.h"
 #include "render/CAnimation.h"
 #include "render/IImage.h"
 #include "render/IRenderHandler.h"
@@ -46,6 +48,7 @@
 #include "../../lib/mapping/ScenarioMetadata.h"
 #include "../../lib/modding/CModHandler.h"
 #include "../../lib/modding/ModDescription.h"
+#include "../../lib/modding/ModManager.h"
 #include "../../lib/networkPacks/PacksForLobby.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 #include "../../lib/texts/MetaString.h"
@@ -218,6 +221,25 @@ static std::string getIncompatibilityText(const ScenarioListEntry & entry)
 	return result;
 }
 
+/// Returns mods of the entry that are not installed, if mods are the reason why it can not be loaded
+static TModList getMissingMods(const ScenarioListEntry & entry)
+{
+	TModList result;
+	if(entry.problem != ScenarioListEntry::EProblem::MODS)
+		return result;
+
+	for(const auto & [modID, status] : entry.mods)
+		if(status == ModVerificationStatus::NOT_INSTALLED)
+			result.push_back(modID);
+	return result;
+}
+
+static bool isInstallable(const ScenarioListEntry & entry)
+{
+	const TModList missingMods = getMissingMods(entry);
+	return !missingMods.empty() && GAME->libraries().getRepositoryMods().findModsToDownload(missingMods).has_value();
+}
+
 // pick sorting order based on selection
 static ESortBy getSortBySelectionScreen(ESelectionScreen Type)
 {
@@ -254,6 +276,9 @@ SelectionTab::SelectionTab(ESelectionScreen Type)
 		
 	generalSortingBy = getSortBySelectionScreen(tabType);
 	sortingBy = _format;
+
+	if(tabType != ESelectionScreen::saveGame)
+		GAME->libraries().refreshRepositoriesAutomatically();
 
 	bool useNarrowLayout = ENGINE->isRoeData();
 	if(tabType != ESelectionScreen::campaignList)
@@ -871,6 +896,37 @@ void SelectionTab::select(int position)
 	{
 		const ElementInfo & item = *curItems[py];
 		const std::string text = getIncompatibilityText(*item.entry);
+		const TModList missingMods = getMissingMods(*item.entry);
+
+		// a mod missing from repository data that was not downloaded in this run may still be available
+		if(!missingMods.empty() && (item.installable || !GAME->libraries().hasRefreshedRepositories()))
+		{
+			std::string question = LIBRARY->generaltexth->translate("vcmi.lobby.installMods.check");
+			if(item.installable)
+			{
+				const auto & storage = GAME->libraries().getRepositoryMods();
+				double sizeMegabytes = 0;
+				for(const auto & modID : *storage.findModsToDownload(missingMods))
+					sizeMegabytes += storage.getMod(modID).getRepositoryValue("downloadSize").Float();
+
+				MetaString installQuestion = MetaString::createFromTextID("vcmi.lobby.installMods.question");
+				installQuestion.replaceRawString(ModInstallWindow::getModNames(*storage.findModsToDownload(missingMods)));
+				installQuestion.replaceRawString((boost::format("%.1f") % sizeMegabytes).str());
+				question = installQuestion.toString(&GAME->translator());
+			}
+
+			const ScenarioSelection selection = makeSelection(item);
+			CInfoWindow::showYesNoDialog(text + "\n\n" + question, {}, [selection, missingMods]()
+			{
+				ENGINE->windows().createAndPushWindow<ModInstallWindow>(missingMods, [selection](bool success)
+				{
+					if(success)
+						GAME->server().selectScenario(selection, {}, true);
+				});
+			}, nullptr);
+			return;
+		}
+
 		if(item.status != ScenarioListEntry::EStatus::MODS_INACTIVE)
 		{
 			CInfoWindow::showInfoDialog(text, {});
@@ -1114,6 +1170,16 @@ void SelectionTab::restoreLastSelection()
 	}
 }
 
+void SelectionTab::updateInstallableEntries()
+{
+	for(const auto & item : allItems)
+		if(item->entry)
+			item->installable = isInstallable(*item->entry);
+
+	updateListItems();
+	redraw();
+}
+
 bool SelectionTab::checkNameFilter(const std::string & fullstring) const
 {
 	std::string filter = searchInput->getText();
@@ -1121,9 +1187,12 @@ bool SelectionTab::checkNameFilter(const std::string & fullstring) const
 					   [](char a, char b) -> bool {return std::tolower(a) == std::tolower(b);}) != fullstring.end();
 }
 
-static ColorRGBA getStatusColor(ScenarioListEntry::EStatus status)
+static ColorRGBA getStatusColor(const ElementInfo & item)
 {
-	switch(status)
+	if(item.installable)
+		return Colors::BLUE;
+
+	switch(item.status)
 	{
 		case ScenarioListEntry::EStatus::MODS_INACTIVE:
 			return Colors::GRAY;
@@ -1204,6 +1273,7 @@ void SelectionTab::setScenarioList(const ScenarioList & list)
 		element->fileURI = entry.fileURI;
 		element->lastWrite = entry.lastWrite;
 		element->status = entry.getStatus();
+		element->installable = isInstallable(entry);
 		allItems.push_back(element);
 	}
 	updateNames(offset);
@@ -1333,7 +1403,7 @@ void SelectionTab::ListItem::updateItem(std::shared_ptr<ElementInfo> info, bool 
 		return;
 	}
 
-	auto color = selected ? Colors::YELLOW : getStatusColor(info->status);
+	auto color = selected ? Colors::YELLOW : getStatusColor(*info);
 	if(info->isFolder)
 	{
 		labelAmountOfPlayers->disable();

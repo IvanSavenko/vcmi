@@ -29,6 +29,9 @@ public:
 	/** text of items that can not be used in current state */
 	static const ColorRGBA GRAY;
 
+	/// Entries that can be used after download of missing mods
+	static const ColorRGBA BLUE;
+
 	/** the metallic gold color used mostly as a border around buttons */
 	static const ColorRGBA METALLIC_GOLD;
 

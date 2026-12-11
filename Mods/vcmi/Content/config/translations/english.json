@@ -947,6 +947,8 @@
 	"vcmi.lobby.header.history": "Your Previous Games",
 	"vcmi.lobby.header.players": "Players Online - %d",
 	"vcmi.lobby.header.rooms": "Game Rooms - %d",
+	"vcmi.lobby.installMods.check": "Check mod repositories for missing mods? If they are available, they will be downloaded and this game will be loaded with these mods. Your mod settings are not changed.",
+	"vcmi.lobby.installMods.question": "Download following mods and load this game with these mods? Your mod settings are not changed.\n%s\n\nDownload size: %s MB",
 	"vcmi.lobby.invite.header": "Invite Players",
 	"vcmi.lobby.invite.notification": "Player has invited you to their game room. You can now join their private room.",
 	"vcmi.lobby.login.as": "Login as %s",

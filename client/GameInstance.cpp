@@ -21,6 +21,8 @@
 #include "mapView/mapHandler.h"
 #include "globalLobby/GlobalLobbyClient.h"
 #include "globalLobby/GlobalLobbyWindow.h"
+#include "lobby/CSelectionBase.h"
+#include "lobby/SelectionTab.h"
 #include "mainmenu/CMainMenu.h"
 #include "gui/CursorHandler.h"
 #include "media/IMusicPlayer.h"
@@ -189,7 +191,12 @@ void GameInstance::onGlobalLobbyInterfaceActivated()
 
 void GameInstance::onUpdate()
 {
-	librariesInstance->pollRepositoryRefresh();
+	if (librariesInstance->pollRepositoryRefresh())
+	{
+		for (const auto & screen : ENGINE->windows().findWindows<CSelectionBase>())
+			if (screen->tabSel)
+				screen->tabSel->updateInstallableEntries();
+	}
 
 	// main menu or online lobby with nothing above it: lobby, game, epilogue and their message windows are gone
 	if (librariesInstance->isReturnRequested() && mainMenuInstance && !serverInstance->logicConnection)

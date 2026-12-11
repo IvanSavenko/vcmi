@@ -44,6 +44,7 @@ public:
 	bool isFolder = false;
 	bool isAutoSaveFolder = false;
 	ScenarioListEntry::EStatus status = ScenarioListEntry::EStatus::COMPATIBLE;
+	bool installable = false; ///< can be used after download of missing mods from repositories
 };
 
 /// Class which handles map sorting by different criteria
@@ -156,6 +157,8 @@ public:
 	void selectAbs(int position); //position: absolute position in curItems vector
 	void sliderMove(int slidPos);
 	void updateListItems();
+	/// Recolors entries that need mods that are not installed, after mod repositories are downloaded
+	void updateInstallableEntries();
 	int getLine() const;
 	int getLine(const Point & position) const;
 	void selectNewestFile(bool skipAutosaves = false);
