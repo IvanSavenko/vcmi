@@ -148,11 +148,19 @@ void GlobalLobbyClient::receiveOperationFailed(const JsonNode & json)
 {
 	auto loginWindowPtr = loginWindow.lock();
 
-	if(loginWindowPtr)
-		loginWindowPtr->onConnectionFailed(json["reason"].String());
-
 	logGlobal->warn("Operation failed! Reason: %s", json["reason"].String());
-	// TODO: handle errors in lobby menu
+
+	if(loginWindowPtr)
+	{
+		loginWindowPtr->onConnectionFailed(json["reason"].String());
+		return;
+	}
+
+	// e.g. room became full or was closed before join request reached the lobby
+	MetaString message;
+	message.appendTextID("vcmi.lobby.operationFailed");
+	message.replaceRawString(json["reason"].String());
+	CInfoWindow::showInfoDialog(message.toString(&GAME->translator()), {});
 }
 
 void GlobalLobbyClient::receiveClientLoginSuccess(const JsonNode & json)
