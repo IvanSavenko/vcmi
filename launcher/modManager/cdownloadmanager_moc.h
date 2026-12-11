@@ -9,57 +9,25 @@
  */
 #pragma once
 
-#include "../../lib/network/HttpDownloader.h"
+#include "../../lib/network/DownloadQueue.h"
 
 #include <QTimer>
 #include <QUrl>
 
-class CDownloadManager : public QObject, public IHttpDownloaderListener
+/// Qt interface to DownloadQueue, downloads into launcher downloads directory
+class CDownloadManager : public QObject, public IDownloadQueueListener
 {
 	Q_OBJECT
 
-	struct FileEntry
-	{
-		enum Status
-		{
-			QUEUED,
-			IN_PROGRESS,
-			FINISHED,
-			FAILED
-		};
-
-		QUrl url;
-		QString filename;
-		QString filePath;
-		Status status;
-		HttpDownloadID downloadID;
-		qint64 bytesReceived;
-		qint64 totalSize;
-	};
-
-	QStringList encounteredErrors;
-	bool certificateErrorEncountered = false;
-
-	HttpDownloader downloader;
+	DownloadQueue queue;
 	QTimer pollTimer;
 
-	QList<FileEntry> currentDownloads;
-
-	FileEntry & getEntry(HttpDownloadID download);
-	void copyLocalFile(FileEntry & entry);
-	void finishEntry(FileEntry & entry, const std::string & errorMessage);
-	void startNextDownloads();
-	int countDownloadsInProgress() const;
-
-	void onDownloadProgress(HttpDownloadID download, uint64_t received, uint64_t total) override;
-	void onDownloadFinished(HttpDownloadID download, const std::string & errorMessage, bool certificateError) override;
+	void onQueueProgress(const std::string & fileName, uint64_t received, uint64_t total) override;
+	void onQueueFileFinished(const std::string & fileName) override;
+	void onQueueFinished() override;
 
 public:
 	CDownloadManager();
-
-	// returns true if download with such URL is in progress/queued
-	// FIXME: not sure what's right place for "mod download in progress" check
-	bool downloadInProgress(const QUrl & url) const;
 
 	void downloadFile(const QUrl & url, const QString & file, qint64 bytesTotal = 0);
 	void checkUrl(const QUrl & url);

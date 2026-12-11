@@ -29,6 +29,7 @@ set(lib_SRCS
 	logging/CLogger.cpp
 	logging/VisualLogger.cpp
 
+	network/DownloadQueue.cpp
 	network/HttpDownloader.cpp
 	network/HttpServer.cpp
 	network/NetworkConnection.cpp
@@ -418,6 +419,7 @@ set(lib_HEADERS
 	logging/CLogger.h
 	logging/VisualLogger.h
 
+	network/DownloadQueue.h
 	network/HttpDownloader.h
 	network/HttpServer.h
 	network/NetworkConnection.h

@@ -44,6 +44,8 @@ set(test_SRCS
 		filesystem/SavegamePathTest.cpp
 		filesystem/ZipArchiveTest.cpp
 
+		network/DownloadQueueTest.cpp
+
 		game/BattleSpellCastTest.cpp
 		game/HeroLevelUpTest.cpp
 		game/OwnerTurnBonusTest.cpp
