@@ -574,6 +574,29 @@ TModList ModsStorage::getModsToInstall(const TModID & modID) const
 	return result;
 }
 
+std::optional<TModList> ModsStorage::findModsToDownload(const TModList & missingMods) const
+{
+	const TModList allMods = getAllMods();
+	TModList result;
+
+	for(const auto & missingMod : missingMods)
+	{
+		for(const auto & modID : getModsToInstall(missingMod))
+		{
+			if(!vstd::contains(allMods, modID))
+				return std::nullopt;
+
+			const auto & mod = getMod(modID);
+			if(!mod.isRepositoryVersionCompatible() || mod.getRepositoryValue("download").String().empty())
+				return std::nullopt;
+
+			if(!vstd::contains(result, modID))
+				result.push_back(modID);
+		}
+	}
+	return result;
+}
+
 bool ModsStorage::isGameplayRoot(const TModID & rootID) const
 {
 	return gameplayRoots.contains(rootID);

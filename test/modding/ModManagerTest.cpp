@@ -141,3 +141,39 @@ TEST(ModManagerTest, modsToInstallIncludeMissingRootsAndDependencies)
 	EXPECT_EQ(result, TModList({"test-repo-a", "test-repo-b", "test-repo-c"}));
 	EXPECT_TRUE(mods.getModsToInstall("test-gameplay").empty());
 }
+
+TEST(ModManagerTest, modsToDownloadRequireDownloadableCompatibleDependencies)
+{
+	const auto repositoryMod = [](const std::vector<std::string> & depends, bool downloadable = true, const std::string & minimalVCMI = "1.0.0")
+	{
+		JsonNode mod;
+		mod["name"].String() = "repository mod";
+		mod["modType"].String() = "Mechanics";
+		mod["compatibility"]["min"].String() = minimalVCMI;
+		if(downloadable)
+			mod["download"].String() = "https://example.com/mod.zip";
+		for(const auto & dependency : depends)
+			mod["depends"].Vector().emplace_back(dependency);
+		return mod;
+	};
+
+	JsonNode repository;
+	repository["test-dl-a"] = repositoryMod({"test-dl-b", "test-gameplay"});
+	repository["test-dl-b"] = repositoryMod({});
+	repository["test-dl-no-url"] = repositoryMod({}, false);
+	repository["test-dl-too-new"] = repositoryMod({}, true, "99.0.0");
+	repository["test-dl-unknown-dependency"] = repositoryMod({"test-dl-absent"});
+
+	ModManager mods(repository, true);
+	const auto & storage = mods.getModsStorage();
+
+	auto result = storage.findModsToDownload({"test-dl-a", "test-dl-b.submod"});
+	ASSERT_TRUE(result.has_value());
+	std::sort(result->begin(), result->end());
+	EXPECT_EQ(*result, TModList({"test-dl-a", "test-dl-b"}));
+
+	EXPECT_FALSE(storage.findModsToDownload({"test-dl-no-url"}).has_value());
+	EXPECT_FALSE(storage.findModsToDownload({"test-dl-too-new"}).has_value());
+	EXPECT_FALSE(storage.findModsToDownload({"test-dl-unknown-dependency"}).has_value());
+	EXPECT_FALSE(storage.findModsToDownload({"test-dl-absent"}).has_value());
+}

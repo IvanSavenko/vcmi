@@ -29,6 +29,7 @@ class DLL_LINKAGE ModDescription : boost::noncopyable
 	TModSet conflicts;
 
 	TModSet loadModList(const JsonNode & configNode) const;
+	static bool isCompatible(const JsonNode & compatibility);
 
 public:
 	ModDescription(const TModID & fullID, const JsonNode & localConfig, const JsonNode & repositoryConfig);
@@ -57,6 +58,8 @@ public:
 	ModVerificationInfo getVerificationInfo() const;
 
 	bool isCompatible() const;
+	/// Returns true if version available in repository supports running version of the game
+	bool isRepositoryVersionCompatible() const;
 	bool isUpdateAvailable() const;
 
 	bool affectsGameplay() const;

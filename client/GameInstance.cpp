@@ -189,6 +189,8 @@ void GameInstance::onGlobalLobbyInterfaceActivated()
 
 void GameInstance::onUpdate()
 {
+	librariesInstance->pollRepositoryRefresh();
+
 	// main menu or online lobby with nothing above it: lobby, game, epilogue and their message windows are gone
 	if (librariesInstance->isReturnRequested() && mainMenuInstance && !serverInstance->logicConnection)
 	{

@@ -173,6 +173,7 @@ set(vcmiclientcommon_SRCS
 	windows/CreaturePurchaseCard.cpp
 	windows/GUIClasses.cpp
 	windows/InfoWindows.cpp
+	windows/ModInstallWindow.cpp
 	windows/QuickRecruitmentWindow.cpp
 	windows/CHeroBackpackWindow.cpp
 	windows/CWindowWithArtifacts.cpp
@@ -404,6 +405,7 @@ set(vcmiclientcommon_HEADERS
 	windows/CreaturePurchaseCard.h
 	windows/GUIClasses.h
 	windows/InfoWindows.h
+	windows/ModInstallWindow.h
 	windows/QuickRecruitmentWindow.h
 	windows/CHeroBackpackWindow.h
 	windows/CWindowWithArtifacts.h

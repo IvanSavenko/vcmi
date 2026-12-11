@@ -197,8 +197,16 @@ ModVerificationInfo ModDescription::getVerificationInfo() const
 
 bool ModDescription::isCompatible() const
 {
-	const JsonNode & compatibility = getLocalValue("compatibility");
+	return isCompatible(getLocalValue("compatibility"));
+}
 
+bool ModDescription::isRepositoryVersionCompatible() const
+{
+	return isCompatible(getRepositoryValue("compatibility"));
+}
+
+bool ModDescription::isCompatible(const JsonNode & compatibility)
+{
 	if (compatibility.isNull())
 		return true;
 

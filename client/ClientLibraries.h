@@ -15,6 +15,7 @@ class GameLibrary;
 class ModManager;
 class ModSnapshot;
 class ModsStorage;
+class ModRepositoryLoader;
 
 /// Owns mod manager of the client and replaces game library of the client with a library of another mod list
 class ClientLibraries : boost::noncopyable
@@ -24,6 +25,11 @@ class ClientLibraries : boost::noncopyable
 	/// kept apart from mod manager: for installed mods with available update, repository data replaces local mod.json
 	JsonNode repositoryData;
 	std::unique_ptr<ModsStorage> repositoryMods;
+#ifdef ENABLE_LIBCURL
+	std::unique_ptr<ModRepositoryLoader> repositoryLoader;
+#endif
+	bool automaticRefreshStarted = false;
+	bool repositoryRefreshSucceeded = false;
 
 	std::atomic<bool> returnRequested = false;
 
@@ -45,6 +51,16 @@ public:
 
 	/// Finds mods installed or removed since the start and replaces mod manager. Main thread, pregame only
 	void reloadModManager();
+
+	/// Starts download of mod repositories enabled in launcher settings, unless it is in progress. Main thread
+	void refreshRepositories();
+	/// Starts refreshRepositories once per run, if automatic refresh is enabled in launcher settings
+	void refreshRepositoriesAutomatically();
+	bool isRefreshingRepositories() const;
+	/// Returns true if repositories were downloaded successfully in this run
+	bool hasRefreshedRepositories() const;
+	/// Advances repository download. Returns true once, when it has finished. Main thread
+	bool pollRepositoryRefresh();
 
 	/// Replaces current library with a library of provided mod list, then calls onFinished on main thread. Pregame only
 	void reloadLibrary(const ModSnapshot & mods, const std::function<void(bool success)> & onFinished);

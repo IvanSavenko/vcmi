@@ -118,6 +118,9 @@ public:
 
 	/// Returns mods that must be installed to make provided mod available: its root mod and missing dependencies, recursively. Root mods with available update are not included
 	TModList getModsToInstall(const TModID & modID) const;
+
+	/// Returns mods that must be downloaded from repository to make all provided mods available, or nothing if any of them can not be downloaded
+	std::optional<TModList> findModsToDownload(const TModList & missingMods) const;
 };
 
 class ModDependenciesResolver : boost::noncopyable

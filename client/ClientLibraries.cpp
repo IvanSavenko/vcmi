@@ -18,6 +18,7 @@
 #include "windows/InfoWindows.h"
 
 #include "../lib/AsyncRunner.h"
+#include "../lib/CConfigHandler.h"
 #include "../lib/CStopWatch.h"
 #include "../lib/ExceptionsCommon.h"
 #include "../lib/GameLibrary.h"
@@ -60,6 +61,64 @@ void ClientLibraries::setRepositoryData(const JsonNode & data)
 {
 	repositoryData = data;
 	repositoryMods.reset();
+}
+
+void ClientLibraries::refreshRepositories()
+{
+#ifdef ENABLE_LIBCURL
+	if(!repositoryLoader)
+		repositoryLoader = std::make_unique<ModRepositoryLoader>(ModRepositoryLoader::getEnabledRepositories(), false);
+#endif
+}
+
+void ClientLibraries::refreshRepositoriesAutomatically()
+{
+	if(automaticRefreshStarted || !settings["launcher"]["autoCheckRepositories"].Bool())
+		return;
+
+	automaticRefreshStarted = true;
+	refreshRepositories();
+}
+
+bool ClientLibraries::isRefreshingRepositories() const
+{
+#ifdef ENABLE_LIBCURL
+	return repositoryLoader != nullptr;
+#else
+	return false;
+#endif
+}
+
+bool ClientLibraries::hasRefreshedRepositories() const
+{
+	return repositoryRefreshSucceeded;
+}
+
+bool ClientLibraries::pollRepositoryRefresh()
+{
+#ifdef ENABLE_LIBCURL
+	if(!repositoryLoader)
+		return false;
+
+	repositoryLoader->poll();
+	if(!repositoryLoader->isFinished())
+		return false;
+
+	for(const auto & error : repositoryLoader->getErrors())
+		logGlobal->warn("Failed to download mod repository: %s", error);
+
+	// partial data, e.g. with extra repository not available, is still better than the cache
+	if(!repositoryLoader->getResult().isNull())
+	{
+		setRepositoryData(repositoryLoader->getResult());
+		ModRepositoryLoader::saveCache(repositoryData);
+	}
+	repositoryRefreshSucceeded = repositoryLoader->getErrors().empty();
+	repositoryLoader.reset();
+	return true;
+#else
+	return false;
+#endif
 }
 
 void ClientLibraries::reloadModManager()
