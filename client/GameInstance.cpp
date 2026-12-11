@@ -20,6 +20,7 @@
 #include "gui/WindowHandler.h"
 #include "mapView/mapHandler.h"
 #include "globalLobby/GlobalLobbyClient.h"
+#include "globalLobby/GlobalLobbyRoomWindow.h"
 #include "globalLobby/GlobalLobbyWindow.h"
 #include "lobby/CSelectionBase.h"
 #include "lobby/SelectionTab.h"
@@ -196,6 +197,8 @@ void GameInstance::onUpdate()
 		for (const auto & screen : ENGINE->windows().findWindows<CSelectionBase>())
 			if (screen->tabSel)
 				screen->tabSel->updateInstallableEntries();
+		for (const auto & room : ENGINE->windows().findWindows<GlobalLobbyRoomWindow>())
+			room->onRepositoriesRefreshed();
 	}
 
 	// main menu or online lobby with nothing above it: lobby, game, epilogue and their message windows are gone

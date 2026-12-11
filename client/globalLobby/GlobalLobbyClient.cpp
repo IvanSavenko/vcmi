@@ -24,6 +24,7 @@
 #include "../mainmenu/CMainMenu.h"
 #include "media/ISoundPlayer.h"
 #include "../windows/InfoWindows.h"
+#include "../windows/ModInstallWindow.h"
 
 #include "../../lib/CConfigHandler.h"
 #include "../../lib/json/JsonValidator.h"
@@ -569,8 +570,34 @@ ModSnapshot GlobalLobbyClient::getRoomMods(const GlobalLobbyRoom & room) const
 	return GAME->libraries().mods().createSnapshot(ScenarioMetadata::modsToJson(room.modList), true);
 }
 
-void GlobalLobbyClient::joinGameRoom(const GlobalLobbyRoom & room)
+TModList GlobalLobbyClient::getMissingRoomMods(const GlobalLobbyRoom & room) const
 {
+	TModList result;
+	for(const auto & [modID, status] : ScenarioMetadata::verifyMods(ScenarioMetadata::modsToJson(room.modList), true, getRoomMods(room)))
+		if(status == ModVerificationStatus::NOT_INSTALLED)
+			result.push_back(modID);
+	return result;
+}
+
+void GlobalLobbyClient::joinGameRoom(const GlobalLobbyRoom & room, bool installMissingMods)
+{
+	const TModList missingMods = getMissingRoomMods(room);
+	if(!missingMods.empty())
+	{
+		if(!installMissingMods)
+		{
+			logGlobal->error("Mods of room %s are still missing after installation", room.gameRoomID);
+			return;
+		}
+
+		ENGINE->windows().createAndPushWindow<ModInstallWindow>(missingMods, [this, room](bool success)
+		{
+			if(success)
+				joinGameRoom(room, false);
+		});
+		return;
+	}
+
 	const auto sendJoin = [this, roomID = room.gameRoomID]()
 	{
 		JsonNode toSend;

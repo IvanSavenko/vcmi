@@ -15,6 +15,7 @@
 #include "GlobalLobbyDefines.h"
 
 #include "../CServerHandler.h"
+#include "../ClientLibraries.h"
 #include "../GameEngine.h"
 #include "../GameInstance.h"
 #include "../gui/Shortcut.h"
@@ -28,7 +29,7 @@
 #include "../../lib/mapping/ScenarioMetadata.h"
 #include "../../lib/modding/CModHandler.h"
 #include "../../lib/modding/ModDescription.h"
-#include "../../lib/modding/ModIncompatibility.h"
+#include "../../lib/modding/ModManager.h"
 #include "../../lib/modding/ModSnapshot.h"
 #include "../../lib/texts/CGeneralTextHandler.h"
 #include "../../lib/texts/MetaString.h"
@@ -62,11 +63,14 @@ GlobalLobbyRoomModCard::GlobalLobbyRoomModCard(const GlobalLobbyRoomModInfo & mo
 	labelName = std::make_shared<CLabel>(5, 10, FONT_SMALL, ETextAlignment::CENTERLEFT, Colors::WHITE, modInfo.modName, 190);
 	labelVersion = std::make_shared<CLabel>(195, 30, FONT_SMALL, ETextAlignment::CENTERRIGHT, Colors::YELLOW, modInfo.version);
 	auto statusColor = Colors::RED;
-	if(modInfo.status == ModVerificationStatus::FULL_MATCH)
+	if(modInfo.installable)
+		statusColor = Colors::BLUE;
+	else if(modInfo.status == ModVerificationStatus::FULL_MATCH)
 		statusColor = ColorRGBA(128, 128, 128);
 	else if(modInfo.status == ModVerificationStatus::VERSION_MISMATCH)
 		statusColor = Colors::YELLOW;
-	labelStatus = std::make_shared<CLabel>(5, 30, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate("vcmi.lobby.mod.state." + statusToString.at(modInfo.status)));
+	const std::string statusName = modInfo.installable ? "download" : statusToString.at(modInfo.status);
+	labelStatus = std::make_shared<CLabel>(5, 30, FONT_SMALL, ETextAlignment::CENTERLEFT, statusColor, LIBRARY->generaltexth->translate("vcmi.lobby.mod.state." + statusName));
 }
 
 static std::string getJoinRoomErrorMessage(const GlobalLobbyRoom & roomDescription, bool modsBlockJoin)
@@ -108,6 +112,8 @@ static std::string getJoinRoomErrorMessage(const GlobalLobbyRoom & roomDescripti
 
 GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescription, std::function<void()> onJoin, std::function<void()> onCancel, bool modReloadAllowed)
 	: CWindowObject(BORDERED)
+	, roomDescription(roomDescription)
+	, modReloadAllowed(modReloadAllowed)
 	, onJoinCallback(onJoin)
 	, onCancelCallback(onCancel)
 {
@@ -116,29 +122,8 @@ GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescrip
 	pos.w = 400;
 	pos.h = 400;
 
-	for(const auto & modEntry : ModVerificationInfo::verifyListAgainstLocalMods(roomDescription.modList))
-	{
-		GlobalLobbyRoomModInfo modInfo;
-		modInfo.status = modEntry.second;
-		if (modEntry.second == ModVerificationStatus::EXCESSIVE)
-			modInfo.version = LIBRARY->modh->getModInfo(modEntry.first).getVersion().toString();
-		else
-			modInfo.version = roomDescription.modList.at(modEntry.first).version.toString();
-
-		if (modEntry.second == ModVerificationStatus::NOT_INSTALLED)
-			modInfo.modName = roomDescription.modList.at(modEntry.first).name;
-		else
-			modInfo.modName = LIBRARY->modh->getModInfo(modEntry.first).getName();
-
-		modVerificationList.push_back(modInfo);
-	}
-	std::sort(modVerificationList.begin(), modVerificationList.end(), [](const GlobalLobbyRoomModInfo &a, const GlobalLobbyRoomModInfo &b)
-	{ 
-		if(a.status == b.status)
-			return a.modName < b.modName;
-
-		return a.status < b.status; 
-	});
+	if(modReloadAllowed)
+		GAME->libraries().refreshRepositoriesAutomatically();
 
 	filledBackground = std::make_shared<FilledTexturePlayerColored>(Rect(0, 0, pos.w, pos.h));
 	labelTitle = std::make_shared<CLabel>( pos.w / 2, 20, FONT_BIG, ETextAlignment::CENTER, Colors::YELLOW, MetaString::createFromTextID("vcmi.lobby.preview.title").toString(&GAME->translator()));
@@ -159,41 +144,7 @@ GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescrip
 	buttonJoin = std::make_shared<CButton>(Point(10, 360), AnimationPath::builtin("MuBchck"), CButton::tooltip(), [this](){ this->onJoin(); }, EShortcut::GLOBAL_ACCEPT);
 	buttonClose = std::make_shared<CButton>(Point(100, 360), AnimationPath::builtin("MuBcanc"), CButton::tooltip(), [this](){ this->onClose(); }, EShortcut::GLOBAL_CANCEL);
 
-	bool modsBlockJoin = std::any_of(modVerificationList.begin(), modVerificationList.end(), [](const GlobalLobbyRoomModInfo & mod)
-	{
-		return mod.status != ModVerificationStatus::VERSION_MISMATCH && mod.status != ModVerificationStatus::FULL_MATCH;
-	});
-	bool reloadNeeded = false;
-
-	if (modReloadAllowed)
-	{
-		const ModSnapshot roomMods = GAME->server().getGlobalLobby().getRoomMods(roomDescription);
-		reloadNeeded = !roomMods.hasSameActiveMods(LIBRARY->modh->getModList());
-		try
-		{
-			ScenarioMetadata::throwIfModsIncompatible(ScenarioMetadata::modsToJson(roomDescription.modList), true, roomMods);
-			modsBlockJoin = false;
-		}
-		catch(const ModIncompatibility &)
-		{
-			modsBlockJoin = true;
-		}
-	}
-
-	MetaString joinStatusText;
-	std::string errorMessage = getJoinRoomErrorMessage(roomDescription, modsBlockJoin);
-	if (!errorMessage.empty())
-	{
-		joinStatusText.appendTextID("vcmi.lobby.preview.error.header");
-		joinStatusText.appendRawString("\n");
-		joinStatusText.appendTextID(errorMessage);
-	}
-	else if (reloadNeeded)
-		joinStatusText.appendTextID("vcmi.lobby.preview.reload");
-	else
-		joinStatusText.appendTextID("vcmi.lobby.preview.allowed");
-
-	labelJoinStatus = std::make_shared<CTextBox>(joinStatusText.toString(&GAME->translator()), Rect(10, 280, 150, 70), 0, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE);
+	labelJoinStatus = std::make_shared<CTextBox>("", Rect(10, 280, 150, 70), 0, FONT_SMALL, ETextAlignment::TOPLEFT, Colors::WHITE);
 
 	const auto & createAccountCardCallback = [participants = roomDescription.participants](size_t index) -> std::shared_ptr<CIntObject>
 	{
@@ -215,13 +166,114 @@ GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescrip
 	};
 
 	modListBackground = std::make_shared<TransparentFilledRectangle>(Rect(178, 48, 220, 340), ColorRGBA(0, 0, 0, 64), ColorRGBA(64, 80, 128, 255), 1);
-	modList = std::make_shared<CListBox>(createModCardCallback, Point(180, 66), Point(0, 40), 8, modVerificationList.size(), 0, 1 | 4, Rect(200, 0, 320, 320));
+	modList = std::make_shared<CListBox>(createModCardCallback, Point(180, 66), Point(0, 40), 8, 0, 0, 1 | 4, Rect(200, 0, 320, 320));
 	modList->setRedrawParent(true);
 	modListTitle = std::make_shared<CLabel>( 182, 59, FONT_SMALL, ETextAlignment::CENTERLEFT, Colors::YELLOW, MetaString::createFromTextID("vcmi.lobby.preview.mods").toString(&GAME->translator()));
 
-	buttonJoin->block(!errorMessage.empty());
+	updateModStatus();
 	filledBackground->setPlayerColor(PlayerColor(1));
 	center();
+}
+
+void GlobalLobbyRoomWindow::updateModStatus()
+{
+	modVerificationList.clear();
+	for(const auto & modEntry : ModVerificationInfo::verifyListAgainstLocalMods(roomDescription.modList))
+	{
+		GlobalLobbyRoomModInfo modInfo;
+		modInfo.status = modEntry.second;
+		if (modEntry.second == ModVerificationStatus::EXCESSIVE)
+			modInfo.version = LIBRARY->modh->getModInfo(modEntry.first).getVersion().toString();
+		else
+			modInfo.version = roomDescription.modList.at(modEntry.first).version.toString();
+
+		if (modEntry.second == ModVerificationStatus::NOT_INSTALLED)
+			modInfo.modName = roomDescription.modList.at(modEntry.first).name;
+		else
+			modInfo.modName = LIBRARY->modh->getModInfo(modEntry.first).getName();
+
+		modVerificationList.push_back(modInfo);
+	}
+
+	bool modsBlockJoin = std::any_of(modVerificationList.begin(), modVerificationList.end(), [](const GlobalLobbyRoomModInfo & mod)
+	{
+		return mod.status != ModVerificationStatus::VERSION_MISMATCH && mod.status != ModVerificationStatus::FULL_MATCH;
+	});
+	bool reloadNeeded = false;
+	TModList missingMods;
+	std::optional<TModList> modsToDownload;
+
+	if (modReloadAllowed)
+	{
+		auto & libraries = GAME->libraries();
+		const auto & lobby = GAME->server().getGlobalLobby();
+		const ModSnapshot roomMods = lobby.getRoomMods(roomDescription);
+		reloadNeeded = !roomMods.hasSameActiveMods(LIBRARY->modh->getModList());
+
+		bool otherProblems = false;
+		for(const auto & [modID, status] : ScenarioMetadata::verifyMods(ScenarioMetadata::modsToJson(roomDescription.modList), true, roomMods))
+		{
+			if(status == ModVerificationStatus::NOT_INSTALLED)
+				missingMods.push_back(modID);
+			else if(status != ModVerificationStatus::VERSION_MISMATCH)
+				otherProblems = true;
+		}
+
+		if(!missingMods.empty())
+			modsToDownload = libraries.getRepositoryMods().findModsToDownload(missingMods);
+
+		// a mod missing from repository data that was not downloaded in this run may still be available, join checks it
+		const bool canCheckRepositories = !libraries.hasRefreshedRepositories();
+		modsBlockJoin = otherProblems || (!missingMods.empty() && !modsToDownload && !canCheckRepositories);
+
+		if(modsToDownload)
+			for(auto & mod : modVerificationList)
+				mod.installable = mod.status == ModVerificationStatus::NOT_INSTALLED;
+	}
+
+	std::sort(modVerificationList.begin(), modVerificationList.end(), [](const GlobalLobbyRoomModInfo &a, const GlobalLobbyRoomModInfo &b)
+	{
+		if(a.status == b.status)
+			return a.modName < b.modName;
+
+		return a.status < b.status;
+	});
+
+	MetaString joinStatusText;
+	std::string errorMessage = getJoinRoomErrorMessage(roomDescription, modsBlockJoin);
+	if (!errorMessage.empty())
+	{
+		joinStatusText.appendTextID("vcmi.lobby.preview.error.header");
+		joinStatusText.appendRawString("\n");
+		joinStatusText.appendTextID(errorMessage);
+	}
+	else if (modsToDownload)
+	{
+		const auto & storage = GAME->libraries().getRepositoryMods();
+		double sizeMegabytes = 0;
+		for(const auto & modID : *modsToDownload)
+			sizeMegabytes += storage.getMod(modID).getRepositoryValue("downloadSize").Float();
+
+		joinStatusText.appendTextID("vcmi.lobby.preview.install");
+		joinStatusText.replaceRawString((boost::format("%.1f") % sizeMegabytes).str());
+	}
+	else if (!missingMods.empty())
+		joinStatusText.appendTextID("vcmi.lobby.preview.checkRepository");
+	else if (reloadNeeded)
+		joinStatusText.appendTextID("vcmi.lobby.preview.reload");
+	else
+		joinStatusText.appendTextID("vcmi.lobby.preview.allowed");
+
+	labelJoinStatus->setText(joinStatusText.toString(&GAME->translator()));
+	buttonJoin->block(!errorMessage.empty());
+	modList->resize(modVerificationList.size());
+	modList->reset();
+}
+
+void GlobalLobbyRoomWindow::onRepositoriesRefreshed()
+{
+	updateModStatus();
+	redraw();
 }
 
 GlobalLobbyRoomWindow::GlobalLobbyRoomWindow(const std::string & roomUUID)

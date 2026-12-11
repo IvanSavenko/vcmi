@@ -15,6 +15,8 @@
 class JsonNode;
 class ModSnapshot;
 
+using TModList = std::vector<std::string>;
+
 class GlobalLobbyLoginWindow;
 class GlobalLobbyWindow;
 
@@ -99,8 +101,10 @@ public:
 
 	/// Returns mod list this client needs to play in provided room
 	ModSnapshot getRoomMods(const GlobalLobbyRoom & room) const;
-	/// Joins provided room, reloading game library first if the room uses other mods
-	void joinGameRoom(const GlobalLobbyRoom & room);
+	/// Returns mods of provided room that are not installed
+	TModList getMissingRoomMods(const GlobalLobbyRoom & room) const;
+	/// Joins provided room, installing missing mods and reloading game library first if the room uses other mods
+	void joinGameRoom(const GlobalLobbyRoom & room, bool installMissingMods = true);
 	void addChannel(const std::string & channel);
 	void closeChannel(const std::string & channel);
 

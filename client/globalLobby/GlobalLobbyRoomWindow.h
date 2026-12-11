@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../windows/CWindowObject.h"
+#include "GlobalLobbyDefines.h"
 #include "../../lib/modding/ModVerificationInfo.h"
 
 class CLabel;
@@ -30,6 +31,7 @@ struct GlobalLobbyRoomModInfo
 	std::string modName;
 	std::string version;
 	ModVerificationStatus status;
+	bool installable = false; ///< not installed, but will be downloaded from mod repositories
 };
 
 class GlobalLobbyRoomAccountCard : public CIntObject
@@ -55,6 +57,8 @@ public:
 
 class GlobalLobbyRoomWindow : public CWindowObject
 {
+	GlobalLobbyRoom roomDescription;
+	bool modReloadAllowed;
 	std::vector<GlobalLobbyRoomModInfo> modVerificationList;
 	std::function<void()> onJoinCallback;
 	std::function<void()> onCancelCallback;
@@ -80,9 +84,13 @@ class GlobalLobbyRoomWindow : public CWindowObject
 
 	void onJoin();
 	void onClose();
+	/// Updates list of mods and join status from local and repository mods
+	void updateModStatus();
 
 public:
 	/// modReloadAllowed: join of a room with other mods reloads game library, otherwise such join is blocked
 	GlobalLobbyRoomWindow(const GlobalLobbyRoom & roomDescription, std::function<void()> onJoin, std::function<void()> onCancel = nullptr, bool modReloadAllowed = false);
 	explicit GlobalLobbyRoomWindow(const std::string & roomUUID);
+
+	void onRepositoriesRefreshed();
 };
