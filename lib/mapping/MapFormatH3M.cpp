@@ -1298,11 +1298,12 @@ std::shared_ptr<CGObjectInstance> CMapLoaderH3M::readMonster(const int3 & mapPos
 
 	if (features.levelHOTA5)
 	{
-		bool sizeByValue = reader->readBool();//FIXME: double-check this flag effect
+		// only used by monsters with random size, value is garbage if flag is not set
+		bool sizeByValue = reader->readBool();
 		int32_t targetValue = reader->readInt32();
 
-		if (sizeByValue || targetValue)
-			logGlobal->warn( "Map '%s': Wandering monsters %s option to set unit size to %d (%d) AI value is not implemented!", mapName, mapPosition.toString(), targetValue, sizeByValue);
+		if (sizeByValue)
+			object->targetAIValue = targetValue;
 	}
 
 	return object;

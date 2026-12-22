@@ -321,6 +321,13 @@ void CGCreature::initObj(IGameRandomizer & gameRandomizer)
 
 	stacks[SlotID(0)]->setType(getCreature());
 	const Creature * c = getCreature();
+	if(stacks[SlotID(0)]->getCount() == 0 && targetAIValue > 0)
+	{
+		// TODO: HotA rounding and upper limit are unknown. Limit prevents maps with huge values from creating stacks that can't grow
+		const auto sizeLimit = cb->getSettings().getInteger(EGameSettings::CREATURES_WEEKLY_GROWTH_CAP);
+		stacks[SlotID(0)]->setCount(std::clamp<int64_t>(targetAIValue / std::max(1, c->getAIValue()), 1, sizeLimit));
+	}
+
 	if(stacks[SlotID(0)]->getCount() == 0)
 	{
 		stacks[SlotID(0)]->setCount(gameRandomizer.getDefault().nextInt(c->getAdvMapAmountMin(), c->getAdvMapAmountMax()));
@@ -831,6 +838,7 @@ void CGCreature::serializeJsonOptions(JsonSerializeFormat & handler)
 	handler.serializeBool("joinOnlyForMoney", joinOnlyForMoney, false);
 	handler.serializeInt("joiningPercentage", joiningPercentage, static_cast<int8_t>(-1));
 	handler.serializeInt("stacksCount", stacksCount, static_cast<int64_t>(-1));
+	handler.serializeInt("targetAIValue", targetAIValue, 0);
 
 	//written as a string like every other enum here, so shift RANDOM = -1 into range
 	auto upgradedPresence = static_cast<int32_t>(upgradedStackPresence) - UPGRADED_STACK_PRESENCE_OFFSET;

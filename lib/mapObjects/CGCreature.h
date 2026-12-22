@@ -51,6 +51,7 @@ public:
 	UpgradedStackPresence upgradedStackPresence = UpgradedStackPresence::RANDOM;
 	int8_t joiningPercentage = -1;
 	bool joinOnlyForMoney = false;
+	int32_t targetAIValue = 0; // if set, random stack size is selected to match this total AI value
 
 	void onHeroVisit(IGameEventCallback & gameEvents, const CGHeroInstance * h) const override;
 	MetaString getHoverText(PlayerColor player) const override;
@@ -110,6 +111,9 @@ public:
 			h & upgradedStackPresence;
 			h & joinOnlyForMoney;
 		}
+
+		if(h.version >= Handler::Version::MONSTER_SIZE_BY_AI_VALUE)
+			h & targetAIValue;
 	}
 protected:
 	void setPropertyDer(ObjProperty what, ObjPropertyID identifier) override;
