@@ -44,6 +44,8 @@ char jsonString[messageSize];
 
 Every message must be a struct (json object) that contains "type" field. Unlike rest of VCMI codebase, this message is validated as strict json, without any extensions, such as comments.
 
+Connections to lobby can be plaintext (port 3031) or encrypted with TLS (port 3033, enabled by `lobby/encryption` setting). On lobby server, TLS is handled by reverse proxy that forwards encrypted connections to localhost-only port 3034 with PROXY protocol header. Accounts linked to external services, such as forum, can be used only over encrypted connections. Their access cookies received over plaintext connection are revoked.
+
 ### Communication flow
 
 Notes:
@@ -55,6 +57,18 @@ Notes:
 
 - client -> lobby: `clientRegister`
 - lobby -> client: `accountCreated`
+
+#### Sign-in with forum account
+
+Requires encrypted connection
+
+- client -> lobby: `clientAuthStart`, optionally with guest account that should be linked to forum account
+- lobby -> client: `authStarted`
+- client opens `<lobby/webUrl>/auth/start?state=<state>` in browser. User confirms that sign-in was requested by them, after which lobby redirects browser to forum and forum - back to lobby
+- if forum username can not be used as lobby name:
+  - lobby -> client: `authNameRequired`
+  - client -> lobby: `clientAuthChooseName`
+- lobby -> client: `accountCreated`. Client then proceeds with regular login
 
 #### Login
 
@@ -100,6 +114,11 @@ Note: there is no dedicated procedure to accept an invite. Instead, invited play
 
 - client closes connection
 - lobby -> every client: `activeAccounts`
+
+To also make stored access cookie invalid:
+
+- client -> lobby: `clientLogout`
+- lobby closes connection
 
 ### Proxy mode
 
