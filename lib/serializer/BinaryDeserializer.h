@@ -41,8 +41,9 @@ public:
 
 	void clear()
 	{
-		loadedPointers.clear();
-		loadedSharedPointers.clear();
+		// not clear(), which keeps the buckets: after the game state is received they would be memset for every pack
+		loadedPointers = decltype(loadedPointers)();
+		loadedSharedPointers = decltype(loadedSharedPointers)();
 	}
 
 	bool hasFeature(Version v) const

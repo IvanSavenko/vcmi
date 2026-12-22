@@ -46,7 +46,8 @@ public:
 	/// Forgets pointers that were already written, and data written so far
 	void clear()
 	{
-		savedPointers.clear();
+		// not clear(), which keeps the buckets: after the game state is sent they would be memset for every pack
+		savedPointers = decltype(savedPointers)();
 		buffer.clear();
 	}
 
