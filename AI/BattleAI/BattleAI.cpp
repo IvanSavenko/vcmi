@@ -61,16 +61,23 @@ void CBattleAI::setCallbacks(std::shared_ptr<Environment> ENV, std::shared_ptr<C
 void CBattleAI::initBattleInterface(std::shared_ptr<Environment> ENV, std::shared_ptr<CBattleCallback> CB)
 {
 	setCallbacks(ENV, CB);
-	settings = BattleAISettings::load(playerID == PlayerColor::NEUTRAL ? "neutral" : "enemy", env->game()->getStartInfo()->difficulty);
+	loadSettings(playerID == PlayerColor::NEUTRAL ? "neutral" : "enemy");
 }
 
 void CBattleAI::initBattleInterface(std::shared_ptr<Environment> ENV, std::shared_ptr<CBattleCallback> CB, AutocombatPreferences autocombatPreferences)
 {
 	setCallbacks(ENV, CB);
 	autobattlePreferences = autocombatPreferences;
-	settings = BattleAISettings::load("autocombat", env->game()->getStartInfo()->difficulty);
+	loadSettings("autocombat");
 	// the player chooses in options whether auto-combat casts spells
 	settings.useSpells = autocombatPreferences.enableSpellsUsage;
+	lopsidedBattleSettings.useSpells = autocombatPreferences.enableSpellsUsage;
+}
+
+void CBattleAI::loadSettings(const std::string & aiType)
+{
+	settings = BattleAISettings::load(aiType, env->game()->getStartInfo()->difficulty);
+	lopsidedBattleSettings = BattleAISettings::load(aiType, 0);
 }
 
 void CBattleAI::yourTacticPhase(const BattleID & battleID, int distance)
@@ -135,18 +142,23 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 	logAi->trace("Build evaluator and targets");
 #endif
 
+	const float strengthRatio = getStrengthRatio(cb->getBattle(battleID), state.side);
+	// the outcome is not in doubt, so the decision does not need to be careful
+	const bool lopsided = settings.lopsidedStrengthRatio > 0 && strengthRatio > settings.lopsidedStrengthRatio;
+	const auto & currentSettings = lopsided ? lopsidedBattleSettings : settings;
+
 	BattleEvaluator evaluator(
 		env, cb, stack, playerID, battleID, state.side,
-		getStrengthRatio(cb->getBattle(battleID), state.side),
-		settings);
+		strengthRatio,
+		currentSettings);
 
 	result = evaluator.selectStackAction(stack);
 
 	// re-evaluating spells after each cast is slow when hero has many casts per turn (e.g. from cheats)
-	if(settings.useSpells
+	if(currentSettings.useSpells
 		&& state.heroCastBeforeUnit != stack->unitId()
 		&& evaluator.canCastSpell()
-		&& shouldConsiderCasting(state, cb->getBattle(battleID)->battleGetRound()))
+		&& shouldConsiderCasting(state, cb->getBattle(battleID)->battleGetRound(), currentSettings))
 	{
 		auto spelCasted = evaluator.attemptCastingSpell(stack);
 
@@ -183,7 +195,7 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 	cb->battleMakeUnitAction(battleID, result);
 }
 
-bool CBattleAI::shouldConsiderCasting(BattleState & state, int round) const
+bool CBattleAI::shouldConsiderCasting(BattleState & state, int round, const BattleAISettings & currentSettings) const
 {
 	// the first chance in a round is always taken, so that the hero casts at all
 	if(state.spellsConsideredRound != round)
@@ -192,12 +204,12 @@ bool CBattleAI::shouldConsiderCasting(BattleState & state, int round) const
 		return true;
 	}
 
-	if(settings.spellCastChance >= 100)
+	if(currentSettings.spellCastChance >= 100)
 		return true;
-	if(settings.spellCastChance <= 0)
+	if(currentSettings.spellCastChance <= 0)
 		return false;
 
-	return CRandomGenerator::getDefault().nextInt(0, 99) < settings.spellCastChance;
+	return CRandomGenerator::getDefault().nextInt(0, 99) < currentSettings.spellCastChance;
 }
 
 BattleAction CBattleAI::useCatapult(const BattleID & battleID, const CStack * stack)
