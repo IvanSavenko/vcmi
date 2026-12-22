@@ -238,14 +238,15 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 	EvaluationResult result(targets.bestAction());
 
 	// exchanges are evaluated in parallel and compared in order afterwards, so that ties are resolved as before
-	auto scoreAttacks = [&](std::shared_ptr<HypotheticBattle> state)
+	auto scoreAttacks = [&](std::shared_ptr<HypotheticBattle> state, const std::vector<size_t> & attacks)
 	{
 		std::vector<std::optional<float>> scores(targets.possibleAttacks.size());
 		const bool wasFrozen = damageCache.setFrozen(true);
 		auto unfreeze = vstd::makeScopeGuard([&]() { damageCache.setFrozen(wasFrozen); });
 
-		tbb::parallel_for(size_t(0), scores.size(), [&](size_t i)
+		tbb::parallel_for(size_t(0), attacks.size(), [&](size_t index)
 		{
+			const size_t i = attacks[index];
 			const auto & ap = targets.possibleAttacks[i];
 
 			if(!siegeDefense || hb->battleIsInsideWalls(ap.from))
@@ -255,7 +256,36 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 		return scores;
 	};
 
-	if(!activeStack->waited() && !activeStack->acquireState()->hadMorale)
+	std::vector<size_t> allAttacks(targets.possibleAttacks.size());
+	std::iota(allAttacks.begin(), allAttacks.end(), 0);
+
+	std::optional<std::vector<std::optional<float>>> normalScores;
+	std::vector<size_t> waitedAttacks = allAttacks;
+
+	// waiting is only considered for the attacks that are best without it
+	if(settings.waitedAttacks >= 0 && settings.waitedAttacks < allAttacks.size())
+	{
+		waitedAttacks.clear();
+
+		if(settings.waitedAttacks > 0)
+		{
+			updateReachabilityMap(hb);
+			normalScores = scoreAttacks(hb, allAttacks);
+
+			std::vector<size_t> scored;
+			for(size_t i : allAttacks)
+			{
+				if((*normalScores)[i])
+					scored.push_back(i);
+			}
+
+			std::ranges::stable_sort(scored, std::ranges::greater(), [&](size_t i) { return *(*normalScores)[i]; });
+			scored.resize(std::min<size_t>(scored.size(), settings.waitedAttacks));
+			waitedAttacks = scored;
+		}
+	}
+
+	if(!waitedAttacks.empty() && !activeStack->waited() && !activeStack->acquireState()->hadMorale)
 	{
 #if BATTLE_TRACE_LEVEL>=1
 		logAi->trace("Evaluating waited attack for %s", activeStack->getDescription());
@@ -267,7 +297,7 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 
 		updateReachabilityMap(hbWaited);
 
-		const auto scores = scoreAttacks(hbWaited);
+		const auto scores = scoreAttacks(hbWaited, waitedAttacks);
 
 		for(size_t i = 0; i < scores.size(); ++i)
 		{
@@ -304,7 +334,7 @@ EvaluationResult BattleExchangeEvaluator::findBestTarget(
 			return result; // lets wait
 	}
 
-	const auto scores = scoreAttacks(hb);
+	const auto scores = normalScores ? *normalScores : scoreAttacks(hb, allAttacks);
 
 	for(size_t i = 0; i < scores.size(); ++i)
 	{
