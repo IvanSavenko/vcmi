@@ -76,7 +76,22 @@ void LobbyDatabase::removeExpiredData()
 		WHERE lastUsedTime < datetime('now', '-365 days')
 	)";
 
+	// guest account names are released, account itself is kept so history of other players remains intact
+	static const std::string expireUnusedGuestAccounts = R"(
+		UPDATE accounts
+		SET displayName = ''
+		WHERE displayName <> '' AND online = 0 AND lastLoginTime < datetime('now', '-365 days')
+		AND accountID NOT IN (SELECT accountID FROM accountIdentities)
+	)";
+
+	static const std::string removeExpiredAccountCookies = R"(
+		DELETE FROM accountCookies
+		WHERE accountID IN (SELECT accountID FROM accounts WHERE displayName = '')
+	)";
+
 	database->prepare(removeUnusedCookies)->execute();
+	database->prepare(expireUnusedGuestAccounts)->execute();
+	database->prepare(removeExpiredAccountCookies)->execute();
 }
 
 void LobbyDatabase::clearOldData()

@@ -612,6 +612,9 @@ void LobbyServer::receiveClientLogin(const NetworkConnectionPtr & connection, co
 
 	auto clientCookieStatus = database->getAccountCookieStatus(accountID, accountCookie);
 
+	if(clientCookieStatus == LobbyCookieStatus::INVALID && database->getAccountDisplayName(accountID).empty())
+		return sendOperationFailed(connection, "Account has expired after a year of inactivity");
+
 	if(clientCookieStatus == LobbyCookieStatus::INVALID)
 		return sendOperationFailed(connection, "Authentication failure");
 

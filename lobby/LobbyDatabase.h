@@ -146,6 +146,6 @@ public:
 
 	void printPerformanceStatistics();
 
-	/// Removes access cookies and accounts that were not used for too long
+	/// Removes access cookies and releases names of guest accounts that were not used for too long
 	void removeExpiredData();
 };
