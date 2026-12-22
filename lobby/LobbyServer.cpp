@@ -272,8 +272,31 @@ void LobbyServer::sendChatMessage(const NetworkConnectionPtr & target, const std
 	sendMessage(target, reply);
 }
 
+LobbyServer::EncryptedConnectionsListener::EncryptedConnectionsListener(LobbyServer & owner)
+	: owner(owner)
+{
+}
+
+void LobbyServer::EncryptedConnectionsListener::onNewConnection(const NetworkConnectionPtr & connection)
+{
+	owner.encryptedConnections.insert(connection);
+	owner.onNewConnection(connection);
+}
+
+void LobbyServer::EncryptedConnectionsListener::onDisconnected(const NetworkConnectionPtr & connection, const std::string & errorMessage)
+{
+	owner.onDisconnected(connection, errorMessage);
+	owner.encryptedConnections.erase(connection);
+}
+
+void LobbyServer::EncryptedConnectionsListener::onPacketReceived(const NetworkConnectionPtr & connection, const std::vector<std::byte> & message)
+{
+	owner.onPacketReceived(connection, message);
+}
+
 void LobbyServer::onNewConnection(const NetworkConnectionPtr & connection)
 {
+	logGlobal->info("New %s connection from %s", encryptedConnections.count(connection) ? "encrypted" : "plaintext", connection->getRemoteAddress());
 	connection->setAsyncWritesEnabled(true);
 	// no-op - waiting for incoming data
 }
@@ -839,6 +862,8 @@ LobbyServer::LobbyServer(const boost::filesystem::path & databasePath)
 	: database(std::make_unique<LobbyDatabase>(databasePath))
 	, networkHandler(INetworkHandler::createHandler())
 	, networkServer(networkHandler->createServerTCP(*this))
+	, encryptedConnectionsListener(*this)
+	, encryptedNetworkServer(networkHandler->createServerTCP(encryptedConnectionsListener))
 {
 }
 
@@ -852,9 +877,10 @@ INetworkHandler & LobbyServer::getNetworkHandler()
 	return *networkHandler;
 }
 
-void LobbyServer::start(uint16_t port)
+void LobbyServer::start(uint16_t port, uint16_t encryptedPort)
 {
 	networkServer->start(port);
+	encryptedNetworkServer->startBehindProxy(encryptedPort);
 }
 
 void LobbyServer::run()

@@ -19,6 +19,17 @@ class LobbyDatabase;
 
 class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 {
+	/// Forwards events of connections that came through TLS reverse proxy, marking them as encrypted
+	class EncryptedConnectionsListener final : public INetworkServerListener
+	{
+		LobbyServer & owner;
+	public:
+		explicit EncryptedConnectionsListener(LobbyServer & owner);
+		void onNewConnection(const NetworkConnectionPtr & connection) override;
+		void onDisconnected(const NetworkConnectionPtr & connection, const std::string & errorMessage) override;
+		void onPacketReceived(const NetworkConnectionPtr & connection, const std::vector<std::byte> & message) override;
+	};
+
 	struct AwaitingProxyState
 	{
 		std::string accountID;
@@ -42,6 +53,11 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 	std::unique_ptr<LobbyDatabase> database;
 	std::unique_ptr<INetworkHandler> networkHandler;
 	std::unique_ptr<INetworkServer> networkServer;
+	EncryptedConnectionsListener encryptedConnectionsListener;
+	std::unique_ptr<INetworkServer> encryptedNetworkServer;
+
+	/// connections from encryptedNetworkServer
+	std::set<NetworkConnectionPtr> encryptedConnections;
 
 	/// Validates received and sent messages against lobby protocol schemas
 	JsonValidator validator;
@@ -104,7 +120,8 @@ public:
 	explicit LobbyServer(const boost::filesystem::path & databasePath);
 	~LobbyServer();
 
-	void start(uint16_t port);
+	/// port: plaintext connections from clients, encryptedPort: localhost-only connections from TLS reverse proxy
+	void start(uint16_t port, uint16_t encryptedPort);
 	void run();
 
 	LobbyDatabase * getDatabase() const;

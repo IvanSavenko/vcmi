@@ -19,6 +19,7 @@
 #include "../lib/VCMIDirs.h"
 
 static const int LISTENING_PORT = 3031;
+static const int ENCRYPTED_LISTENING_PORT = 3034; // localhost-only, for connections from TLS reverse proxy
 static const int HTTP_API_PORT = 3032;
 static const bool HTTP_API_LOCALHOST_ONLY = true;
 
@@ -37,11 +38,11 @@ int main(int argc, const char * argv[])
 	logGlobal->info("Opening database %s", databasePath.string());
 
 	LobbyServer server(databasePath);
-	logGlobal->info("Starting server on port %d", LISTENING_PORT);
+	logGlobal->info("Starting server on ports %d and %d", LISTENING_PORT, ENCRYPTED_LISTENING_PORT);
 
 	try
 	{
-		server.start(LISTENING_PORT);
+		server.start(LISTENING_PORT, ENCRYPTED_LISTENING_PORT);
 	}
 	catch (const boost::system::system_error & e)
 	{
