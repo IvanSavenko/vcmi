@@ -12,6 +12,7 @@
 #include "IOwnableObject.h"
 #include "army/CArmedInstance.h"
 #include "../entities/artifact/CArtifactInstance.h"
+#include "../ResourceSet.h"
 #include "../texts/MetaString.h"
 
 class CMap;
@@ -97,6 +98,25 @@ public:
 
 	MetaString message;
 
+	/// HotA pickup conditions that may be rolled for this artifact, as bitmask of PickupCondition
+	uint8_t pickupConditions = 0;
+	/// rolled pickup condition: hero must have this skill to pick up artifact
+	SecondarySkill pickupSkill = SecondarySkill::NONE;
+	/// rolled pickup condition: player must pay this to pick up artifact
+	ResourceSet pickupCost;
+
+	// TODO: HotA order of bits is a guess based on order of options in HotA editor
+	enum class PickupCondition : uint8_t
+	{
+		COMBAT,
+		WISDOM,
+		LEADERSHIP,
+		GOLD_2000,
+		GOLD_2500_RESOURCES_3,
+		GOLD_3000_RESOURCES_5,
+		NOTHING
+	};
+
 	void onHeroVisit(IGameEventCallback & gameEvents, const CGHeroInstance * h) const override;
 	void battleFinished(IGameEventCallback & gameEvents, const CGHeroInstance *hero, const BattleResult &result) const override;
 	void blockingDialogAnswered(IGameEventCallback & gameEvents, const CGHeroInstance *hero, int32_t answer, const JsonNode & visitState) const override;
@@ -121,9 +141,22 @@ public:
 		h & static_cast<CArmedInstance&>(*this);
 		h & message;
 		h & storedArtifact;
+		if(h.version >= Handler::Version::ARTIFACT_PICKUP_CONDITIONS)
+		{
+			h & pickupConditions;
+			h & pickupSkill;
+			h & pickupCost;
+		}
 	}
 protected:
 	void serializeJsonOptions(JsonSerializeFormat & handler) override;
+
+private:
+	void rollPickupCondition(IGameRandomizer & gameRandomizer);
+	/// Shows message of found artifact and gives it to hero
+	void pickWithMessage(IGameEventCallback & gameEvents, const CGHeroInstance * h) const;
+	/// Asks to satisfy rolled pickup condition. Returns false if artifact has no such condition
+	bool visitWithPickupCondition(IGameEventCallback & gameEvents, const CGHeroInstance * h) const;
 };
 
 class DLL_LINKAGE CGMine : public CArmedInstance, public IOwnableObject

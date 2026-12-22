@@ -1463,12 +1463,15 @@ std::shared_ptr<CGObjectInstance> CMapLoaderH3M::readArtifact(const int3 & mapPo
 
 	if(features.levelHOTA5)
 	{
-		uint32_t pickupMode = reader->readUInt32();
+		// 0 = no conditions, 1 = random condition, 2 = random condition out of flags. Flags are garbage in other modes
+		uint32_t pickupMode = reader->readInt32Checked(0, 2);
 		uint8_t pickupFlags = reader->readUInt8();
 
-		if (pickupMode != 0)
-			logGlobal->warn("Map '%s': Artifact %s: not implemented pickup mode %d (flags: %d)", mapName, mapPosition.toString(), pickupMode, static_cast<int>(pickupFlags));
-		assert(pickupMode == 0 || pickupMode == 1 || pickupMode == 2); // DISABLED, RANDOM, CUSTOM
+		constexpr uint8_t allConditions = 0x7f;
+		if (pickupMode == 1)
+			object->pickupConditions = allConditions;
+		if (pickupMode == 2)
+			object->pickupConditions = pickupFlags & allConditions;
 	}
 
 	if (artID.hasValue())

@@ -825,8 +825,61 @@ void CGArtifact::initObj(IGameRandomizer & gameRandomizer)
 	if(ID == Obj::SPELL_SCROLL)
 		subID = 1;
 
+	rollPickupCondition(gameRandomizer);
+
 	assert(getArtifactInstance()->getType());
 	assert(!getArtifactInstance()->getParentNodes().empty());
+}
+
+void CGArtifact::rollPickupCondition(IGameRandomizer & gameRandomizer)
+{
+	std::vector<PickupCondition> candidates;
+	for(uint8_t bit = 0; bit <= static_cast<uint8_t>(PickupCondition::NOTHING); ++bit)
+		if(pickupConditions & (1 << bit))
+			candidates.push_back(static_cast<PickupCondition>(bit));
+	pickupConditions = 0;
+
+	if(candidates.empty())
+		return;
+
+	// TODO: unknown whether HotA selects one of several custom conditions, or requires all of them
+	auto & rng = gameRandomizer.getDefault();
+	const auto randomResource = [&rng]()
+	{
+		// TODO: unknown whether HotA requires resources of one random type
+		std::vector<GameResID> resources;
+		for(const auto & resource : LIBRARY->resourceTypeHandler->getAllObjects())
+			if(resource != GameResID::GOLD)
+				resources.push_back(resource);
+		return *RandomGeneratorUtil::nextItem(resources, rng);
+	};
+
+	switch(*RandomGeneratorUtil::nextItem(candidates, rng))
+	{
+		case PickupCondition::COMBAT:
+			// TODO: HotA guards of artifact are unknown
+			logGlobal->warn("Artifact at %s: pickup condition 'combat with monsters' is not implemented", anchorPos().toString());
+			break;
+		case PickupCondition::WISDOM:
+			pickupSkill = SecondarySkill::WISDOM;
+			break;
+		case PickupCondition::LEADERSHIP:
+			pickupSkill = SecondarySkill::LEADERSHIP;
+			break;
+		case PickupCondition::GOLD_2000:
+			pickupCost[GameResID::GOLD] = 2000;
+			break;
+		case PickupCondition::GOLD_2500_RESOURCES_3:
+			pickupCost[GameResID::GOLD] = 2500;
+			pickupCost[randomResource()] = 3;
+			break;
+		case PickupCondition::GOLD_3000_RESOURCES_5:
+			pickupCost[GameResID::GOLD] = 3000;
+			pickupCost[randomResource()] = 5;
+			break;
+		case PickupCondition::NOTHING:
+			break;
+	}
 }
 
 MetaString CGArtifact::getObjectName() const
@@ -871,44 +924,8 @@ void CGArtifact::onHeroVisit(IGameEventCallback & gameEvents, const CGHeroInstan
 {
 	if(!stacksCount())
 	{
-		InfoWindow iw;
-		iw.type = EInfoWindowMode::AUTO;
-		iw.player = h->tempOwner;
-
-		if(getArtifactInstance()->getType()->canBePutAt(h))
-		{
-			switch (ID.toEnum())
-			{
-			case Obj::ARTIFACT:
-			{
-				iw.components.emplace_back(ComponentType::ARTIFACT, getArtifactType());
-				if(!message.empty())
-					iw.text = message;
-				else
-					iw.text.appendTextID(getArtifactType().toArtifact()->getEventTextID());
-			}
-			break;
-			case Obj::SPELL_SCROLL:
-			{
-				SpellID spell = getArtifactInstance()->getScrollSpellID();
-				iw.components.emplace_back(ComponentType::SPELL, spell);
-				if(!message.empty())
-					iw.text = message;
-				else
-				{
-					iw.text.appendTextID("core.advevent.135");
-					iw.text.replaceName(spell);
-				}
-			}
-			break;
-			}
-		}
-		else
-		{
-			iw.text.appendTextID("core.advevent.2");
-		}
-		gameEvents.showInfoDialog(&iw);
-		pick(gameEvents, h);
+		if(!visitWithPickupCondition(gameEvents, h))
+			pickWithMessage(gameEvents, h);
 	}
 	else
 	{
@@ -949,6 +966,95 @@ void CGArtifact::onHeroVisit(IGameEventCallback & gameEvents, const CGHeroInstan
 	}
 }
 
+void CGArtifact::pickWithMessage(IGameEventCallback & gameEvents, const CGHeroInstance * h) const
+{
+	InfoWindow iw;
+	iw.type = EInfoWindowMode::AUTO;
+	iw.player = h->tempOwner;
+
+	if(getArtifactInstance()->getType()->canBePutAt(h))
+	{
+		switch (ID.toEnum())
+		{
+		case Obj::ARTIFACT:
+		{
+			iw.components.emplace_back(ComponentType::ARTIFACT, getArtifactType());
+			if(!message.empty())
+				iw.text = message;
+			else
+				iw.text.appendTextID(getArtifactType().toArtifact()->getEventTextID());
+		}
+		break;
+		case Obj::SPELL_SCROLL:
+		{
+			SpellID spell = getArtifactInstance()->getScrollSpellID();
+			iw.components.emplace_back(ComponentType::SPELL, spell);
+			if(!message.empty())
+				iw.text = message;
+			else
+			{
+				iw.text.appendTextID("core.advevent.135");
+				iw.text.replaceName(spell);
+			}
+		}
+		break;
+		}
+	}
+	else
+	{
+		iw.text.appendTextID("core.advevent.2");
+	}
+	gameEvents.showInfoDialog(&iw);
+	pick(gameEvents, h);
+}
+
+bool CGArtifact::visitWithPickupCondition(IGameEventCallback & gameEvents, const CGHeroInstance * h) const
+{
+	// player should not pay for artifact that hero can not take
+	if(!getArtifactInstance()->getType()->canBePutAt(h))
+		return false;
+
+	if(pickupSkill != SecondarySkill::NONE && h->getSecSkillLevel(pickupSkill) == 0)
+	{
+		InfoWindow iw;
+		iw.type = EInfoWindowMode::AUTO;
+		iw.player = h->tempOwner;
+		iw.text.appendTextID("vcmi.adventureMap.artifactPickupSkill");
+		iw.text.replaceName(pickupSkill);
+		iw.text.replaceName(getArtifactType());
+		iw.components.emplace_back(ComponentType::SEC_SKILL, pickupSkill, 1);
+		gameEvents.showInfoDialog(&iw);
+		return true;
+	}
+
+	if(pickupCost.empty())
+		return false;
+
+	std::vector<Component> costComponents;
+	for(const auto & [resource, amount] : pickupCost.nonZeroEntries())
+		costComponents.emplace_back(ComponentType::RESOURCE, resource, -amount);
+
+	if(!cb->getPlayerState(h->tempOwner)->resources.canAfford(pickupCost))
+	{
+		InfoWindow iw;
+		iw.type = EInfoWindowMode::AUTO;
+		iw.player = h->tempOwner;
+		iw.text.appendTextID("vcmi.adventureMap.artifactPickupNoResources");
+		iw.text.replaceName(getArtifactType());
+		iw.components = costComponents;
+		gameEvents.showInfoDialog(&iw);
+		return true;
+	}
+
+	BlockingDialog ynd(true, false);
+	ynd.player = h->getOwner();
+	ynd.text.appendTextID("vcmi.adventureMap.artifactPickupCost");
+	ynd.text.replaceName(getArtifactType());
+	ynd.components = costComponents;
+	gameEvents.showBlockingDialog(&ynd);
+	return true;
+}
+
 void CGArtifact::pick(IGameEventCallback & gameEvents, const CGHeroInstance * h) const
 {
 	if(gameEvents.putArtifact(ArtifactLocation(h->id, ArtifactPosition::FIRST_AVAILABLE), getArtifactInstance()->getId()))
@@ -968,13 +1074,23 @@ void CGArtifact::battleFinished(IGameEventCallback & gameEvents, const CGHeroIns
 
 void CGArtifact::blockingDialogAnswered(IGameEventCallback & gameEvents, const CGHeroInstance *hero, int32_t answer, const JsonNode & visitState) const
 {
-	if(answer)
+	if(!answer)
+		return;
+
+	if(stacksCount())
 		gameEvents.startBattle(hero, this);
+	else
+	{
+		// TODO: AI never pays, since it declines questions of unguarded artifacts
+		gameEvents.giveResources(hero->tempOwner, -pickupCost);
+		pickWithMessage(gameEvents, hero);
+	}
 }
 
 void CGArtifact::serializeJsonOptions(JsonSerializeFormat& handler)
 {
 	handler.serializeStruct("guardMessage", message);
+	handler.serializeInt("pickupConditions", pickupConditions, static_cast<uint8_t>(0));
 	CArmedInstance::serializeJsonOptions(handler);
 	if(!handler.saving && !handler.getCurrent()["guards"].Vector().empty())
 		CCreatureSet::serializeJson(handler, "guards", 7);

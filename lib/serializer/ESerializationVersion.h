@@ -91,13 +91,14 @@ enum class ESerializationVersion : int32_t
 	HERO_RECRUITMENT_FORBIDDEN, // map may forbid player to recruit heroes in taverns
 	MONSTER_SIZE_BY_AI_VALUE, // random size of wandering monster may be defined by total AI value
 	HERO_PLACEHOLDER_STARTING_ITEMS, // hero placeholder may define army and artifacts of hero that replaces it
+	ARTIFACT_PICKUP_CONDITIONS, // artifact on map may require payment or secondary skill to pick up
 
 	RELEASE_170 = HOTA_MAP_STACK_COUNT,
 	RELEASE_174 = CUSTOM_GARRISON_TITLE,
 
 	MINIMAL = RELEASE_170,
 	MINIMAL_LOBBY = SCENARIO_LIST_STATUS, // client and server of lobby reject each other below this version
-	CURRENT = HERO_PLACEHOLDER_STARTING_ITEMS,
+	CURRENT = ARTIFACT_PICKUP_CONDITIONS,
 };
 
 static_assert(ESerializationVersion::MINIMAL <= ESerializationVersion::CURRENT, "Invalid serialization version definition!");
