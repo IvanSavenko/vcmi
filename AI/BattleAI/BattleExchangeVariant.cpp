@@ -1206,6 +1206,10 @@ bool BattleExchangeEvaluator::checkPositionBlocksOurStacks(const HypotheticBattl
 					const auto & reachableUnits = getOneTurnReachableUnits(0, hex);
 					if (std::count(reachableUnits.begin(), reachableUnits.end(), unit) > 1)
 						blockingScore += ratio * (enemyUnit ? BLOCKING_OWN_ATTACK_PENALTY : BLOCKING_OWN_MOVE_PENALTY);
+
+					// the score only grows, so the rest can not change the answer
+					if(blockingScore > BLOCKING_THRESHOLD)
+						return true;
 				}
 			}
 		}
