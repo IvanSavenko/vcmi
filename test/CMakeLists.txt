@@ -49,6 +49,7 @@ set(test_SRCS
 		game/HeroMovementTest.cpp
 		game/HeroSecondarySkillsTest.cpp
 		game/StartingHeroTest.cpp
+		game/BlackMarketTest.cpp
 		game/CreatureBankTest.cpp
 		game/UniversityTest.cpp
 		game/MovementCostTest.cpp

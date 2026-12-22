@@ -181,7 +181,7 @@ ArtifactID GameRandomizer::rollArtifact()
 	return rollArtifact(potentialPicks);
 }
 
-ArtifactID GameRandomizer::rollArtifact(EArtifactClass type)
+std::set<ArtifactID> GameRandomizer::allowedArtifacts(EArtifactClass type) const
 {
 	std::set<ArtifactID> potentialPicks;
 
@@ -201,7 +201,12 @@ ArtifactID GameRandomizer::rollArtifact(EArtifactClass type)
 		potentialPicks.insert(artifactID);
 	}
 
-	return rollArtifact(potentialPicks);
+	return potentialPicks;
+}
+
+ArtifactID GameRandomizer::rollArtifact(EArtifactClass type)
+{
+	return rollArtifact(allowedArtifacts(type));
 }
 
 ArtifactID GameRandomizer::rollArtifact(std::set<ArtifactID> potentialPicks)
@@ -232,17 +237,33 @@ ArtifactID GameRandomizer::rollArtifact(std::set<ArtifactID> potentialPicks)
 	return artID;
 }
 
-std::vector<ArtifactID> GameRandomizer::rollMarketArtifactSet()
+std::vector<ArtifactID> GameRandomizer::rollMarketArtifactSet(const std::vector<ArtifactID> & fixed)
 {
-	return {
-		rollArtifact(EArtifactClass::ART_TREASURE),
-		rollArtifact(EArtifactClass::ART_TREASURE),
-		rollArtifact(EArtifactClass::ART_TREASURE),
-		rollArtifact(EArtifactClass::ART_MINOR),
-		rollArtifact(EArtifactClass::ART_MINOR),
-		rollArtifact(EArtifactClass::ART_MINOR),
-		rollArtifact(EArtifactClass::ART_MAJOR)
+	static const std::array slotClasses = {
+		EArtifactClass::ART_TREASURE,
+		EArtifactClass::ART_TREASURE,
+		EArtifactClass::ART_TREASURE,
+		EArtifactClass::ART_MINOR,
+		EArtifactClass::ART_MINOR,
+		EArtifactClass::ART_MINOR,
+		EArtifactClass::ART_MAJOR
 	};
+
+	std::vector<ArtifactID> result = fixed;
+	result.resize(slotClasses.size(), ArtifactID::NONE);
+
+	for(size_t i = 0; i < slotClasses.size(); ++i)
+	{
+		if(result[i] != ArtifactID::NONE)
+			continue;
+
+		// HotA does not offer fixed artifact in random slots
+		std::set<ArtifactID> picks = allowedArtifacts(slotClasses[i]);
+		for(const auto & artifact : fixed)
+			picks.erase(artifact);
+		result[i] = rollArtifact(picks);
+	}
+	return result;
 }
 
 vstd::RNG & GameRandomizer::getDefault()

@@ -95,6 +95,8 @@ class DLL_LINKAGE GameRandomizer final : public IGameRandomizer
 	std::map<ObjectInstanceID, RandomGeneratorWithBias> combatAbilitySeed;
 
 	bool rollMoraleLuck(std::map<ObjectInstanceID, RandomGeneratorWithBias> & seeds, ObjectInstanceID actor, int moraleLuckValue, EGameSettings biasValue, EGameSettings diceSize, EGameSettings diceWeights);
+	/// Artifacts of provided class that may be placed on this map
+	std::set<ArtifactID> allowedArtifacts(EArtifactClass type) const;
 
 public:
 	explicit GameRandomizer(const IGameInfoCallback & gameInfo);
@@ -117,7 +119,7 @@ public:
 	ArtifactID rollArtifact() override;
 	ArtifactID rollArtifact(EArtifactClass type) override;
 	ArtifactID rollArtifact(std::set<ArtifactID> filtered) override;
-	std::vector<ArtifactID> rollMarketArtifactSet() override;
+	std::vector<ArtifactID> rollMarketArtifactSet(const std::vector<ArtifactID> & fixed) override;
 
 	vstd::RNG & getDefault() override;
 

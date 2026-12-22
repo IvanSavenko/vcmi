@@ -31,7 +31,8 @@ public:
 	virtual ArtifactID rollArtifact(EArtifactClass type) = 0;
 	virtual ArtifactID rollArtifact(std::set<ArtifactID> filtered) = 0;
 
-	virtual std::vector<ArtifactID> rollMarketArtifactSet() = 0;
+	/// Rolls artifacts of Black Market, keeping all non-NONE entries of fixed set
+	virtual std::vector<ArtifactID> rollMarketArtifactSet(const std::vector<ArtifactID> & fixed) = 0;
 
 	virtual CreatureID rollCreature() = 0;
 	virtual CreatureID rollCreature(int tier) = 0;

@@ -152,7 +152,8 @@ void CGBlackMarket::newTurn(IGameEventCallback & gameEvents, IGameRandomizer & g
 
 	SetAvailableArtifacts saa;
 	saa.id = id;
-	saa.arts = gameRandomizer.rollMarketArtifactSet();
+	// before first roll, artifacts hold stock set by map. Restocks are fully random
+	saa.arts = gameRandomizer.rollMarketArtifactSet(isFirstDay ? artifacts : std::vector<ArtifactID>());
 	gameEvents.sendAndApply(saa);
 
 	ChangeObjectVisitors clearVisitors(ChangeObjectVisitors::VISITOR_CLEAR, id);
