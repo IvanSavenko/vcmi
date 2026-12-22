@@ -24,6 +24,7 @@
 #include "../../lib/battle/BattleAction.h"
 #include "../../lib/battle/BattleStateInfoForRetreat.h"
 #include "../../lib/battle/CObstacleInstance.h"
+#include "../../lib/CRandomGenerator.h"
 #include "../../lib/StartInfo.h"
 #include "../../lib/CStack.h" // TODO: remove
                               // Eventually only IBattleInfoCallback and battle::Unit should be used,
@@ -142,7 +143,10 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 	result = evaluator.selectStackAction(stack);
 
 	// re-evaluating spells after each cast is slow when hero has many casts per turn (e.g. from cheats)
-	if(settings.useSpells && state.heroCastBeforeUnit != stack->unitId() && evaluator.canCastSpell())
+	if(settings.useSpells
+		&& state.heroCastBeforeUnit != stack->unitId()
+		&& evaluator.canCastSpell()
+		&& shouldConsiderCasting(state, cb->getBattle(battleID)->battleGetRound()))
 	{
 		auto spelCasted = evaluator.attemptCastingSpell(stack);
 
@@ -177,6 +181,23 @@ void CBattleAI::activeStack(const BattleID & battleID, const CStack * stack )
 	logAi->trace("BattleAI decision made in %lld", timeElapsed(start));
 
 	cb->battleMakeUnitAction(battleID, result);
+}
+
+bool CBattleAI::shouldConsiderCasting(BattleState & state, int round) const
+{
+	// the first chance in a round is always taken, so that the hero casts at all
+	if(state.spellsConsideredRound != round)
+	{
+		state.spellsConsideredRound = round;
+		return true;
+	}
+
+	if(settings.spellCastChance >= 100)
+		return true;
+	if(settings.spellCastChance <= 0)
+		return false;
+
+	return CRandomGenerator::getDefault().nextInt(0, 99) < settings.spellCastChance;
 }
 
 BattleAction CBattleAI::useCatapult(const BattleID & battleID, const CStack * stack)
