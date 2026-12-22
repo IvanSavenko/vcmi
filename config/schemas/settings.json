@@ -828,12 +828,12 @@
 				},
 				"port" : {
 					"type" : "number",
-					"default" : 3031
+					"default" : 3033
 				},
 				"encryption" : {
 					"type" : "boolean",
 					"description" : "Use TLS for connections to lobby server. Required for sign-in with forum account",
-					"default" : false
+					"default" : true
 				},
 				"webUrl" : {
 					"type" : "string",
