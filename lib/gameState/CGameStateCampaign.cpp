@@ -402,7 +402,7 @@ void CGameStateCampaign::replaceHeroesPlaceholders()
 		if (!campaignHeroReplacement.heroPlaceholderId.hasValue())
 			continue;
 
-		auto heroPlaceholder = gameState->map->getObject(campaignHeroReplacement.heroPlaceholderId);
+		auto heroPlaceholder = dynamic_cast<const CGHeroPlaceholder *>(gameState->map->getObject(campaignHeroReplacement.heroPlaceholderId));
 		auto heroToPlace = campaignHeroReplacement.hero;
 
 		transformMutareIntoDrakeIfApplicable(*heroToPlace, *campaignState);
@@ -414,6 +414,8 @@ void CGameStateCampaign::replaceHeroesPlaceholders()
 		heroToPlace->setHeroType(heroToPlace->getHeroTypeID());
 		heroToPlace->appearance = heroToPlace->getObjectHandler().getTemplates().front();
 		heroToPlace->instanceName = heroPlaceholder->instanceName;
+
+		heroPlaceholder->giveStartingItems(*heroToPlace, *gameState->map);
 
 		gameState->map->replaceObject(campaignHeroReplacement.heroPlaceholderId, heroToPlace);
 	}

@@ -40,11 +40,27 @@ public:
 	/// if this is placeholder by type, then hero type of desired hero
 	std::optional<HeroTypeID> heroType;
 
+	/// if not empty, army of hero that replaces placeholder, by slot. Stacks without type are empty slots
+	std::vector<CStackBasicDescriptor> startingArmy;
+
+	/// artifacts and spell scrolls given to hero that replaces placeholder
+	std::vector<ArtifactID> startingArtifacts;
+	std::vector<SpellID> startingScrolls;
+
+	/// Gives army and artifacts defined by placeholder to hero that replaces it
+	void giveStartingItems(CGHeroInstance & hero, CMap & map) const;
+
 	template <typename Handler> void serialize(Handler &h)
 	{
 		h & static_cast<CGObjectInstance&>(*this);
 		h & powerRank;
 		h & heroType;
+		if(h.version >= Handler::Version::HERO_PLACEHOLDER_STARTING_ITEMS)
+		{
+			h & startingArmy;
+			h & startingArtifacts;
+			h & startingScrolls;
+		}
 	}
 	
 protected:

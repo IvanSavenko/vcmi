@@ -79,6 +79,42 @@ void CGHeroPlaceholder::serializeJsonOptions(JsonSerializeFormat & handler)
 		handler.serializeId("heroType", heroType.value(), HeroTypeID::NONE);
 	else
 		handler.serializeInt("powerRank", powerRank.value());
+
+	{
+		auto army = handler.enterArray("startingArmy");
+		army.serializeStruct(startingArmy);
+	}
+	handler.serializeIdArray("startingArtifacts", startingArtifacts);
+	handler.serializeIdArray("startingScrolls", startingScrolls);
+}
+
+void CGHeroPlaceholder::giveStartingItems(CGHeroInstance & hero, CMap & map) const
+{
+	// TODO: HotA behavior is unknown - army of placeholder is assumed to replace transferred army
+	const auto isValidStack = [](const CStackBasicDescriptor & stack){ return stack.getId().hasValue() && stack.getCount() > 0; };
+	if(std::ranges::any_of(startingArmy, isValidStack))
+	{
+		hero.clearSlots();
+		for(size_t i = 0; i < startingArmy.size(); ++i)
+			if(isValidStack(startingArmy[i]))
+				hero.setCreature(SlotID(i), startingArmy[i].getId(), startingArmy[i].getCount());
+	}
+
+	// TODO: HotA behavior is unknown - artifacts are assumed to be added to transferred ones, to free slot or to backpack
+	const auto giveArtifact = [&](const ArtifactID & artifactID, const SpellID & spellID)
+	{
+		auto * artifact = map.createArtifact(artifactID, spellID);
+		const auto slot = ArtifactUtils::getArtAnyPosition(&hero, artifact->getTypeId());
+		if(ArtifactUtils::isSlotEquipment(slot) || ArtifactUtils::isSlotBackpack(slot))
+			map.putArtifactInstance(hero, artifact->getId(), slot);
+		else
+			logGlobal->error("Cannot give starting artifact %s to hero %s - no free slots!", artifactID.toEntity(LIBRARY)->getJsonKey(), hero.getHeroTypeName());
+	};
+
+	for(const auto & artifact : startingArtifacts)
+		giveArtifact(artifact, SpellID::NONE);
+	for(const auto & spell : startingScrolls)
+		giveArtifact(ArtifactID::SPELL_SCROLL, spell);
 }
 
 FactionID CGHeroInstance::getFactionID() const
