@@ -131,15 +131,25 @@ struct DLL_LINKAGE HttpRequest
 	std::string method;
 	std::string path; ///< without query string
 	std::map<std::string, std::string> query;
-	std::string clientAddress;
+	std::map<std::string, std::string> form; ///< fields of url-encoded form in request body
+	std::string clientAddress; ///< taken from X-Real-IP header if request was made by local reverse proxy
 	std::string userAgent;
+	std::map<std::string, std::string> headers; ///< header names are in lowercase
 };
+
+namespace HttpUtils
+{
+/// Parses query string or application/x-www-form-urlencoded body
+DLL_LINKAGE std::map<std::string, std::string> parseQuery(std::string_view query);
+DLL_LINKAGE std::string urlEncode(std::string_view input);
+}
 
 struct DLL_LINKAGE HttpResponse
 {
 	int status = 200;
 	std::string body;
 	std::string contentType = "application/json";
+	std::map<std::string, std::string> headers = {};
 };
 
 /// Interface that must be implemented by user of networking API to handle HTTP requests on network thread
