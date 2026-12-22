@@ -131,8 +131,13 @@ SlotID StackWithBonuses::unitSlot() const
 
 TConstBonusListPtr StackWithBonuses::getAllBonuses(const CSelector & selector, const std::string & cachingStr) const
 {
-	auto ret = std::make_shared<BonusList>();
 	TConstBonusListPtr originalList = origBearer->getAllBonuses(selector, cachingStr);
+
+	// most units in a simulation keep their bonuses, and copying the list for every query is a large part of evaluating an attack
+	if(bonusesToAdd.empty() && bonusesToUpdate.empty() && bonusesToRemove.empty())
+		return originalList;
+
+	auto ret = std::make_shared<BonusList>();
 
 	vstd::copy_if(*originalList, std::back_inserter(*ret), [this](const std::shared_ptr<Bonus> & b)
 	{
