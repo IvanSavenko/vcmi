@@ -146,6 +146,10 @@ void LobbyDatabase::prepareStatements()
 		INSERT INTO accountIdentities(provider, externalID, accountID) VALUES(?, ?, ?);
 	)");
 
+	deleteAccessCookieStatement = database->prepare(R"(
+		DELETE FROM accountCookies WHERE accountID = ? AND cookieHash = ?
+	)");
+
 	deleteAccountCookiesStatement = database->prepare(R"(
 		DELETE FROM accountCookies WHERE accountID = ?
 	)");
@@ -549,6 +553,12 @@ void LobbyDatabase::insertIdentity(const std::string & provider, const std::stri
 {
 	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
 	insertIdentityStatement->executeOnce(provider, externalID, accountID);
+}
+
+void LobbyDatabase::deleteAccessCookie(const std::string & accountID, const std::string & accessCookieUUID)
+{
+	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
+	deleteAccessCookieStatement->executeOnce(accountID, LobbyCrypto::sha256Hex(accessCookieUUID));
 }
 
 void LobbyDatabase::deleteAccountCookies(const std::string & accountID)

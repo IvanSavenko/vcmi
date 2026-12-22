@@ -52,6 +52,13 @@ class Lobby:
 		self.send(type='clientLogin', accountID=account['accountID'], accountCookie=account['accountCookie'], language='english', version='1.8.0', languageRooms=['english'])
 		return self.wait('clientLoginSuccess')
 
+	def logout(self, account, everywhere):
+		self.send(type='clientLogout', accountID=account['accountID'], accountCookie=account['accountCookie'], everywhere=everywhere)
+		try:
+			self.wait()
+		except ConnectionError:
+			pass  # lobby closes connection once logout is done
+
 	def auth_start(self, **link):
 		self.send(type='clientAuthStart', provider='forum', language='english', version='1.8.0', **link)
 		return self.wait('authStarted')
@@ -185,6 +192,18 @@ def check():
 
 	# unknown state
 	assert 'expired' in http_request('GET', '/auth/start?state=0123')[2]
+
+	# logout makes only its own cookie invalid, logout everywhere is ignored for guests
+	j = Lobby()
+	guest3 = j.register('Thirdguest')
+	Lobby().logout(guest3, everywhere=True)
+	assert Lobby().login(guest3)['type'] == 'operationFailed'
+	Lobby().logout(created, everywhere=False)
+	assert Lobby().login(created)['type'] == 'operationFailed'
+	assert Lobby().login(again)['type'] == 'clientLoginSuccess'
+	Lobby().logout(again, everywhere=True)
+	assert Lobby().login(linked)['type'] == 'clientLoginSuccess'
+	assert Lobby().login(again)['type'] == 'operationFailed'
 
 	print('All lobby sign-in checks passed')
 

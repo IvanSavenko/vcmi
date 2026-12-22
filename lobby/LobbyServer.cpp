@@ -426,6 +426,9 @@ void LobbyServer::onPacketReceived(const NetworkConnectionPtr & connection, cons
 		if(messageType == "sendInvite")
 			return receiveSendInvite(connection, json);
 
+		if(messageType == "clientLogout")
+			return receiveClientLogout(connection, json);
+
 		logGlobal->warn("%s: Unknown message type: %s", accountName, messageType);
 		return;
 	}
@@ -457,6 +460,9 @@ void LobbyServer::onPacketReceived(const NetworkConnectionPtr & connection, cons
 
 	if(messageType == "clientRegister")
 		return receiveClientRegister(connection, json);
+
+	if(messageType == "clientLogout")
+		return receiveClientLogout(connection, json);
 
 	if(messageType == "clientAuthStart")
 		return receiveClientAuthStart(connection, json);
@@ -655,6 +661,23 @@ void LobbyServer::receiveClientLogin(const NetworkConnectionPtr & connection, co
 	broadcastActiveAccounts();
 	sendMessage(connection, prepareActiveGameRooms());
 	sendMatchesHistory(connection);
+}
+
+void LobbyServer::receiveClientLogout(const NetworkConnectionPtr & connection, const JsonNode & json)
+{
+	std::string accountID = json["accountID"].String();
+	std::string accountCookie = json["accountCookie"].String();
+
+	if(database->getAccountCookieStatus(accountID, accountCookie) == LobbyCookieStatus::VALID)
+	{
+		if(json["everywhere"].Bool() && !database->getAccountProvider(accountID).empty())
+			database->deleteAccountCookies(accountID);
+		else
+			database->deleteAccessCookie(accountID, accountCookie);
+		logGlobal->info("%s: Logged out%s", accountID, json["everywhere"].Bool() ? " on all devices" : "");
+	}
+
+	connection->close();
 }
 
 void LobbyServer::receiveServerLogin(const NetworkConnectionPtr & connection, const JsonNode & json)

@@ -29,6 +29,7 @@ class LobbyDatabase
 	SQLiteStatementPtr deleteExcessAccessCookiesStatement;
 	SQLiteStatementPtr updateAccessCookieUseTimeStatement;
 	SQLiteStatementPtr insertIdentityStatement;
+	SQLiteStatementPtr deleteAccessCookieStatement;
 	SQLiteStatementPtr deleteAccountCookiesStatement;
 	SQLiteStatementPtr getIdentityAccountStatement;
 	SQLiteStatementPtr getAccountProviderStatement;
@@ -100,6 +101,7 @@ public:
 	void insertAccount(const std::string & accountID, const std::string & displayName);
 	void insertAccessCookie(const std::string & accountID, const std::string & accessCookieUUID);
 	void insertIdentity(const std::string & provider, const std::string & externalID, const std::string & accountID);
+	void deleteAccessCookie(const std::string & accountID, const std::string & accessCookieUUID);
 	void deleteAccountCookies(const std::string & accountID);
 	void insertChatMessage(const std::string & sender, const std::string & channelType, const std::string & roomID, const std::string & messageText);
 

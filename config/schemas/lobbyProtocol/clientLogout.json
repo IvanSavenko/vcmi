@@ -1,0 +1,31 @@
+{
+	"type" : "object",
+	"$schema" : "http://json-schema.org/draft-06/schema",
+	"title" : "Lobby protocol: clientLogout",
+	"description" : "Sent by client to make access cookie invalid. Server closes connection afterwards",
+	"required" : [ "type", "accountID", "accountCookie", "everywhere" ],
+	"additionalProperties" : false,
+
+	"properties" : {
+		"type" :
+		{
+			"type" : "string",
+			"const" : "clientLogout"
+		},
+		"accountID" :
+		{
+			"type" : "string",
+			"description" : "ID of account to log out from"
+		},
+		"accountCookie" :
+		{
+			"type" : "string",
+			"description" : "Access cookie that should be made invalid"
+		},
+		"everywhere" :
+		{
+			"type" : "boolean",
+			"description" : "If set, all access cookies of account become invalid. Only for accounts linked to external services, since guest account can not be accessed without cookie"
+		}
+	}
+}

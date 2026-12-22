@@ -134,6 +134,7 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 	void receiveClientAuthStart(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveClientAuthChooseName(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveClientLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
+	void receiveClientLogout(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveServerLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveClientProxyLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveServerProxyLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
