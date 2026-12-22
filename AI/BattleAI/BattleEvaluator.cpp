@@ -234,7 +234,9 @@ BattleAction BattleEvaluator::selectStackAction(const CStack * stack)
 	//evaluate casting spell for spellcasting stack
 	std::optional<PossibleSpellcast> bestSpellcast = findBestCreatureSpell(stack);
 
-	auto moveTarget = scoreEvaluator.findMoveTowardsUnreachable(stack, *targets, damageCache, hb);
+	auto moveTarget = settings.moveTowardsUnreachableWithAttack || targets->possibleAttacks.empty()
+		? scoreEvaluator.findMoveTowardsUnreachable(stack, *targets, damageCache, hb)
+		: MoveTarget();
 	float score = EvaluationResult::INEFFECTIVE_SCORE;
 	auto enemyMellee = hb->getUnitsIf([this](const battle::Unit* u) -> bool
 		{
@@ -1065,7 +1067,9 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 
 			innerEvaluator.updateReachabilityMap(state);
 
-			auto moveTarget = innerEvaluator.findMoveTowardsUnreachable(activeStack, innerTargets, innerCache, state);
+			auto moveTarget = settings.moveTowardsUnreachableWithAttack || innerTargets.possibleAttacks.empty()
+				? innerEvaluator.findMoveTowardsUnreachable(activeStack, innerTargets, innerCache, state)
+				: MoveTarget();
 
 			if(!innerTargets.possibleAttacks.empty())
 			{
