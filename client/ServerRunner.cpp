@@ -143,7 +143,7 @@ void ServerThreadRunner::connect(INetworkHandler & network, INetworkClientListen
 		uint16_t port = settings["server"]["localPort"].Integer();
 		logNetwork->info("Establishing connection to %s:%d...", host, port);
 
-		network.connectToRemote(listener, host, port);
+		network.connectToRemote(listener, host, port, false);
 	}
 	else
 	{
@@ -204,7 +204,7 @@ void ServerProcessRunner::connect(INetworkHandler & network, INetworkClientListe
 	uint16_t port = settings["server"]["localPort"].Integer();
 	logNetwork->info("Establishing connection to %s:%d...", host, port);
 
-	network.connectToRemote(listener, host, port);
+	network.connectToRemote(listener, host, port, false);
 }
 
 #endif

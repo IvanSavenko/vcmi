@@ -35,6 +35,7 @@ set(lib_SRCS
 	network/NetworkDiscovery.cpp
 	network/NetworkHandler.cpp
 	network/NetworkServer.cpp
+	network/SystemCertificates.cpp
 
 	texts/Languages.cpp
 	texts/TextOperations.cpp
@@ -425,6 +426,7 @@ set(lib_HEADERS
 	network/NetworkHandler.h
 	network/NetworkInterface.h
 	network/NetworkServer.h
+	network/SystemCertificates.h
 
 	texts/TextOperations.h
 
@@ -929,6 +931,14 @@ endif()
 
 if(ENABLE_LIBCURL)
 	target_link_libraries(vcmiMain PUBLIC CURL::libcurl)
+endif()
+
+target_link_libraries(vcmiMain PUBLIC OpenSSL::SSL OpenSSL::Crypto)
+if(WIN32)
+	target_link_libraries(vcmiMain PRIVATE crypt32)
+endif()
+if(APPLE)
+	target_link_libraries(vcmiMain PRIVATE "-framework Security" "-framework CoreFoundation")
 endif()
 
 target_include_directories(vcmiMain

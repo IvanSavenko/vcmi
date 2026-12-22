@@ -13,7 +13,25 @@
 NetworkConnection::NetworkConnection(INetworkConnectionListener & listener, const std::shared_ptr<NetworkSocket> & socket, NetworkContext & context)
 	: socket(socket)
 	, timer(std::make_shared<NetworkTimer>(context))
+	, context(context)
 	, listener(listener)
+{
+	setSocketOptions();
+}
+
+NetworkConnection::NetworkConnection(INetworkConnectionListener & listener, const std::shared_ptr<NetworkTlsStream> & tlsStream, NetworkContext & context)
+	: tlsStream(tlsStream)
+	, socket(tlsStream, &tlsStream->next_layer())
+	, timer(std::make_shared<NetworkTimer>(context))
+	, context(context)
+	, listener(listener)
+{
+	// TLS stream may not be used from multiple threads at once, and synchronous writes happen on caller thread
+	asyncWritesEnabled = true;
+	setSocketOptions();
+}
+
+void NetworkConnection::setSocketOptions()
 {
 	socket->set_option(boost::asio::ip::tcp::no_delay(true));
 
@@ -39,6 +57,24 @@ NetworkConnection::NetworkConnection(INetworkConnectionListener & listener, cons
 	}
 }
 
+template<typename Buffer, typename Handler>
+void NetworkConnection::asyncRead(Buffer & buffer, size_t bytes, Handler && handler)
+{
+	if (tlsStream)
+		boost::asio::async_read(*tlsStream, buffer, boost::asio::transfer_exactly(bytes), std::forward<Handler>(handler));
+	else
+		boost::asio::async_read(*socket, buffer, boost::asio::transfer_exactly(bytes), std::forward<Handler>(handler));
+}
+
+template<typename Buffer, typename Handler>
+void NetworkConnection::asyncWrite(const Buffer & buffer, Handler && handler)
+{
+	if (tlsStream)
+		boost::asio::async_write(*tlsStream, buffer, std::forward<Handler>(handler));
+	else
+		boost::asio::async_write(*socket, buffer, std::forward<Handler>(handler));
+}
+
 void NetworkConnection::start()
 {
 	heartbeat();
@@ -47,10 +83,7 @@ void NetworkConnection::start()
 
 void NetworkConnection::startReceiving()
 {
-	boost::asio::async_read(*socket,
-							readBuffer,
-							boost::asio::transfer_exactly(messageHeaderSize),
-							[self = shared_from_this()](const auto & ec, const auto & endpoint) { self->onHeaderReceived(ec); });
+	asyncRead(readBuffer, messageHeaderSize, [self = shared_from_this()](const auto & ec, const auto & endpoint) { self->onHeaderReceived(ec); });
 }
 
 void NetworkConnection::heartbeat()
@@ -99,10 +132,7 @@ void NetworkConnection::onHeaderReceived(const boost::system::error_code & ecHea
 		return;
 	}
 
-	boost::asio::async_read(*socket,
-							readBuffer,
-							boost::asio::transfer_exactly(messageSize),
-							[self = shared_from_this(), messageSize](const auto & ecPayload, const auto & endpoint) { self->onPacketReceived(ecPayload, messageSize); });
+	asyncRead(readBuffer, messageSize, [self = shared_from_this(), messageSize](const auto & ecPayload, const auto & endpoint) { self->onPacketReceived(ecPayload, messageSize); });
 }
 
 void NetworkConnection::onPacketReceived(const boost::system::error_code & ec, uint32_t expectedPacketSize)
@@ -134,27 +164,28 @@ void NetworkConnection::setAsyncWritesEnabled(bool on)
 
 void NetworkConnection::sendPacket(const std::vector<std::byte> & message)
 {
-	std::lock_guard lock(writeMutex);
 	std::vector<std::byte> headerVector(sizeof(uint32_t));
 	uint32_t messageSize = message.size();
 	std::memcpy(headerVector.data(), &messageSize, sizeof(uint32_t));
+
+	if (tlsStream)
+	{
+		boost::asio::post(context, [self = shared_from_this(), headerVector, message]()
+		{
+			self->queuePacket(headerVector, message);
+		});
+		return;
+	}
 
 	// At the moment, vcmilobby *requires* async writes in order to handle multiple connections with different speeds and at optimal performance
 	// However server (and potentially - client) can not handle this mode and may shutdown either socket or entire asio service too early, before all writes are performed
 	if (asyncWritesEnabled)
 	{
-
-		bool messageQueueEmpty = dataToSend.empty();
-		dataToSend.push_back(headerVector);
-		if (!message.empty())
-			dataToSend.push_back(message);
-
-		if (messageQueueEmpty)
-			doSendData();
-		//else - data sending loop is still active and still sending previous messages
+		queuePacket(headerVector, message);
 	}
 	else
 	{
+		std::lock_guard lock(writeMutex);
 		boost::system::error_code ec;
 		boost::asio::write(*socket, boost::asio::buffer(headerVector), ec );
 		if (!message.empty())
@@ -162,12 +193,28 @@ void NetworkConnection::sendPacket(const std::vector<std::byte> & message)
 	}
 }
 
+void NetworkConnection::queuePacket(std::vector<std::byte> header, std::vector<std::byte> message)
+{
+	std::lock_guard lock(writeMutex);
+	if (closeRequested)
+		return;
+
+	bool messageQueueEmpty = dataToSend.empty();
+	dataToSend.push_back(std::move(header));
+	if (!message.empty())
+		dataToSend.push_back(std::move(message));
+
+	if (messageQueueEmpty)
+		doSendData();
+	//else - data sending loop is still active and still sending previous messages
+}
+
 void NetworkConnection::doSendData()
 {
 	if (dataToSend.empty())
 		throw std::runtime_error("Attempting to sent data but there is no data to send!");
 
-	boost::asio::async_write(*socket, boost::asio::buffer(dataToSend.front()), [self = shared_from_this()](const auto & error, const auto & )
+	asyncWrite(boost::asio::buffer(dataToSend.front()), [self = shared_from_this()](const auto & error, const auto & )
 	{
 		self->onDataSent(error);
 	});
@@ -175,25 +222,50 @@ void NetworkConnection::doSendData()
 
 void NetworkConnection::onDataSent(const boost::system::error_code & ec)
 {
-	std::lock_guard lock(writeMutex);
+	std::unique_lock lock(writeMutex);
 	dataToSend.pop_front();
 	if (ec)
 	{
+		lock.unlock();
 		onError(ec.message());
 		return;
 	}
 
 	if (!dataToSend.empty())
 		doSendData();
+	else if (closeRequested)
+		closeSocket();
 }
 
 void NetworkConnection::onError(const std::string & message)
 {
-	listener.onDisconnected(shared_from_this(), message);
-	close();
+	if (!disconnectReported)
+	{
+		disconnectReported = true;
+		listener.onDisconnected(shared_from_this(), message);
+	}
+	closeSocket();
 }
 
 void NetworkConnection::close()
+{
+	if (!tlsStream)
+	{
+		closeSocket();
+		return;
+	}
+
+	// let data queued by sendPacket calls from other threads reach the server first
+	boost::asio::post(context, [self = shared_from_this()]()
+	{
+		std::lock_guard lock(self->writeMutex);
+		self->closeRequested = true;
+		if (self->dataToSend.empty())
+			self->closeSocket();
+	});
+}
+
+void NetworkConnection::closeSocket()
 {
 	boost::system::error_code ec;
 	socket->close(ec);

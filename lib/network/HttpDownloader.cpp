@@ -15,9 +15,7 @@
 #include "../../Version.h"
 #include "../texts/TextOperations.h"
 
-#ifdef VCMI_ANDROID
-#include "../CAndroidVMHelper.h"
-#endif
+#include "SystemCertificates.h"
 
 #include <curl/curl.h>
 
@@ -108,32 +106,6 @@ HttpDownloader::HttpDownloader(IHttpDownloaderListener & listener, const std::st
 		throw std::runtime_error("Failed to initialize libcurl multi handle");
 	}
 
-#if defined(VCMI_ANDROID)
-	// OpenSSL can't read Android certificate store, so it is provided by Java code
-	CAndroidVMHelper envHelper;
-	caCertificates = envHelper.callStaticStringMethod(CAndroidVMHelper::NATIVE_METHODS_DEFAULT_CLASS, "getSystemCACertificates");
-#elif defined(VCMI_XDG)
-	// CA bundle path built into libcurl belongs to the build machine, which may differ from the system we run on (e.g. in AppImage)
-	static const std::array<const char *, 5> caBundleLocations = {
-		"/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Arch, Gentoo
-		"/etc/pki/tls/certs/ca-bundle.crt", // Fedora, RHEL
-		"/etc/ssl/ca-bundle.pem", // openSUSE
-		"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // CentOS
-		"/etc/ssl/cert.pem", // Alpine, BSD
-	};
-
-	for(const auto * location : caBundleLocations)
-	{
-		if(boost::filesystem::exists(location))
-		{
-			caCertificatesPath = location;
-			break;
-		}
-	}
-
-	if(caCertificatesPath.empty())
-		logNetwork->warn("CA certificates bundle not found, using libcurl defaults");
-#endif
 }
 
 HttpDownloader::~HttpDownloader()
@@ -202,12 +174,14 @@ HttpDownloadID HttpDownloader::start(const std::string & url, const boost::files
 		setOption(handle, CURLOPT_SSL_VERIFYHOST, 0L);
 	}
 
+	const std::string & caCertificates = SystemCertificates::getCertificatesPEM();
 	if(!caCertificates.empty())
 	{
-		curl_blob blob = {caCertificates.data(), caCertificates.size(), CURL_BLOB_COPY};
+		curl_blob blob = {const_cast<char *>(caCertificates.data()), caCertificates.size(), CURL_BLOB_COPY};
 		setOption(handle, CURLOPT_CAINFO_BLOB, &blob);
 	}
 
+	const std::string & caCertificatesPath = SystemCertificates::getCertificatesPath();
 	if(!caCertificatesPath.empty())
 		setOption(handle, CURLOPT_CAINFO, caCertificatesPath.c_str());
 

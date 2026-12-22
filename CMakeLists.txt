@@ -605,6 +605,9 @@ if(ENABLE_LIBCURL)
 	find_package(CURL REQUIRED)
 endif()
 
+# TLS connections to lobby server
+find_package(OpenSSL REQUIRED)
+
 if (ENABLE_CLIENT)
 	if (ENABLE_VIDEO)
 		find_package(ffmpeg REQUIRED COMPONENTS avutil swscale avformat avcodec swresample)

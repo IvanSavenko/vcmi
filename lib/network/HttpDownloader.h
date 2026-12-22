@@ -59,8 +59,6 @@ private:
 	HttpDownloadID nextDownloadID = 0;
 	void * multiHandle; ///< CURLM
 	std::string proxy;
-	std::string caCertificates; ///< PEM certificates provided by the system, on platforms where libcurl cannot find them
-	std::string caCertificatesPath; ///< CA bundle file of the system, on platforms where libcurl cannot find it
 	bool ignoreSslErrors;
 };
 

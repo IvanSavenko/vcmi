@@ -29,7 +29,7 @@ void GlobalLobbyProcessor::establishNewConnection()
 {
 	std::string hostname = settings["lobby"]["hostname"].String();
 	uint16_t port = settings["lobby"]["port"].Integer();
-	owner.getNetworkHandler().connectToRemote(*this, hostname, port);
+	owner.getNetworkHandler().connectToRemote(*this, hostname, port, false);
 }
 
 void GlobalLobbyProcessor::onDisconnected(const std::shared_ptr<INetworkConnection> & connection, const std::string & errorMessage)

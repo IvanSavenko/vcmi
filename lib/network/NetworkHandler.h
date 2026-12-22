@@ -11,16 +11,23 @@
 
 #include "NetworkDefines.h"
 
+namespace boost::asio::ssl
+{
+class context;
+}
+
 class NetworkHandler final : public INetworkHandler
 {
 	std::unique_ptr<NetworkContext> context;
+	std::unique_ptr<boost::asio::ssl::context> tlsContext; ///< created on first encrypted connection
 
 public:
 	NetworkHandler();
+	~NetworkHandler();
 
 	std::unique_ptr<INetworkServer> createServerTCP(INetworkServerListener & listener) override;
 	std::unique_ptr<IHttpServer> createServerHTTP(IHttpRequestListener & listener) override;
-	void connectToRemote(INetworkClientListener & listener, const std::string & host, uint16_t port) override;
+	void connectToRemote(INetworkClientListener & listener, const std::string & host, uint16_t port, bool encrypted) override;
 	void createInternalConnection(INetworkClientListener & listener, INetworkServer & server) override;
 	std::shared_ptr<INetworkConnection> createAsyncConnection(INetworkConnectionListener & listener) override;
 	void createTimer(INetworkTimerListener & listener, std::chrono::milliseconds duration) override;

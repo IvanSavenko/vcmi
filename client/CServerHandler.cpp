@@ -314,7 +314,7 @@ void CServerHandler::connectToServer(const std::string & addr, const ui16 port)
 		Settings remotePort = settings.write["server"]["remotePort"];
 		remotePort->Integer() = port;
 
-		networkHandler->connectToRemote(*this, addr, port);
+		networkHandler->connectToRemote(*this, addr, port, false);
 	}
 	else
 	{

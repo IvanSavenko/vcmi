@@ -14,6 +14,7 @@
 #include "HttpServer.h"
 #include "NetworkConnection.h"
 #include "NetworkDiscovery.h"
+#include "SystemCertificates.h"
 
 std::unique_ptr<INetworkHandler> INetworkHandler::createHandler()
 {
@@ -22,7 +23,14 @@ std::unique_ptr<INetworkHandler> INetworkHandler::createHandler()
 
 NetworkHandler::NetworkHandler()
 	: context(std::make_unique<NetworkContext>())
-{}
+{
+#ifdef VCMI_ANDROID
+	// Java classes can be found only from main thread, while encrypted connections are created on network thread
+	SystemCertificates::getCertificatesPEM();
+#endif
+}
+
+NetworkHandler::~NetworkHandler() = default;
 
 std::unique_ptr<INetworkServer> NetworkHandler::createServerTCP(INetworkServerListener & listener)
 {
@@ -51,11 +59,26 @@ std::shared_ptr<INetworkConnection> NetworkHandler::createAsyncConnection(INetwo
 	return loopbackConnection;
 }
 
-void NetworkHandler::connectToRemote(INetworkClientListener & listener, const std::string & host, uint16_t port)
+void NetworkHandler::connectToRemote(INetworkClientListener & listener, const std::string & host, uint16_t port, bool encrypted)
 {
 	static constexpr std::chrono::seconds connectionTimeout(15);
 
-	auto socket = std::make_shared<NetworkSocket>(*context);
+	std::shared_ptr<NetworkTlsStream> tlsStream;
+	std::shared_ptr<NetworkSocket> socket;
+
+	if (encrypted)
+	{
+		if (!tlsContext)
+		{
+			tlsContext = std::make_unique<boost::asio::ssl::context>(boost::asio::ssl::context::tls_client);
+			SystemCertificates::configureContext(*tlsContext);
+		}
+		tlsStream = std::make_shared<NetworkTlsStream>(*context, *tlsContext);
+		socket = std::shared_ptr<NetworkSocket>(tlsStream, &tlsStream->next_layer());
+	}
+	else
+		socket = std::make_shared<NetworkSocket>(*context);
+
 	auto resolver = std::make_shared<boost::asio::ip::tcp::resolver>(*context);
 	auto timer = std::make_shared<NetworkTimer>(*context, connectionTimeout);
 	auto completed = std::make_shared<bool>(false);
@@ -92,7 +115,7 @@ void NetworkHandler::connectToRemote(INetworkClientListener & listener, const st
 	};
 
 	resolver->async_resolve(host, std::to_string(port),
-	[this, &listener, resolver, socket, finish, onFailure, timedOut](boost::system::error_code error, const boost::asio::ip::tcp::resolver::results_type & endpoints)
+	[this, &listener, resolver, socket, tlsStream, host, finish, onFailure, timedOut](boost::system::error_code error, const boost::asio::ip::tcp::resolver::results_type & endpoints)
 	{
 		// timeout may expire after an operation succeeded, but before its handler ran
 		if (!error && *timedOut)
@@ -104,7 +127,7 @@ void NetworkHandler::connectToRemote(INetworkClientListener & listener, const st
 			return;
 		}
 
-		boost::asio::async_connect(*socket, endpoints, [this, socket, &listener, finish, onFailure, timedOut](boost::system::error_code error, const boost::asio::ip::tcp::endpoint& endpoint)
+		boost::asio::async_connect(*socket, endpoints, [this, socket, tlsStream, host, &listener, finish, onFailure, timedOut](boost::system::error_code error, const boost::asio::ip::tcp::endpoint& endpoint)
 		{
 			if (!error && *timedOut)
 				error = boost::asio::error::timed_out;
@@ -114,12 +137,35 @@ void NetworkHandler::connectToRemote(INetworkClientListener & listener, const st
 				onFailure(error);
 				return;
 			}
-			finish();
 
-			auto connection = std::make_shared<NetworkConnection>(listener, socket, *context);
-			connection->start();
+			if (!tlsStream)
+			{
+				finish();
+				auto connection = std::make_shared<NetworkConnection>(listener, socket, *context);
+				connection->start();
+				listener.onConnectionEstablished(connection);
+				return;
+			}
 
-			listener.onConnectionEstablished(connection);
+			// connection timeout also covers TLS handshake
+			SSL_set_tlsext_host_name(tlsStream->native_handle(), host.c_str());
+			tlsStream->set_verify_callback(boost::asio::ssl::host_name_verification(host));
+			tlsStream->async_handshake(boost::asio::ssl::stream_base::client, [this, tlsStream, &listener, finish, onFailure, timedOut](boost::system::error_code error)
+			{
+				if (!error && *timedOut)
+					error = boost::asio::error::timed_out;
+
+				if (error)
+				{
+					onFailure(error);
+					return;
+				}
+				finish();
+
+				auto connection = std::make_shared<NetworkConnection>(listener, tlsStream, *context);
+				connection->start();
+				listener.onConnectionEstablished(connection);
+			});
 		});
 	});
 }

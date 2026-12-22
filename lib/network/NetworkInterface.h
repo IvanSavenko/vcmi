@@ -186,7 +186,8 @@ public:
 	/// Creates an instance of TCP client that allows to establish single outgoing connection to a remote port
 	/// On success: INetworkClientListener::onConnectionEstablished() will be called, established connection provided as parameter
 	/// On failure, including a host that did not respond in time: INetworkClientListener::onConnectionFailed will be called with human-readable error message
-	virtual void connectToRemote(INetworkClientListener & listener, const std::string & host, uint16_t port) = 0;
+	/// encrypted: use TLS and verify certificate of the host against certificates trusted by the system
+	virtual void connectToRemote(INetworkClientListener & listener, const std::string & host, uint16_t port, bool encrypted) = 0;
 
 	/// Creates an instance of internal connection that is connected to a network server, but uses intra-process communication instead of TCP
 	/// On success INetworkClientListener::onConnectionEstablished() will be called asynchronously, established connection provided as parameter
