@@ -29,11 +29,16 @@ uint64_t averageDmg(const DamageRange & range)
 	return (range.min + range.max) / 2;
 }
 
-void DamageCache::cacheDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
+float DamageCache::computeDamagePerCreature(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb) const
 {
 	auto damage = averageDmg(hb->battleEstimateDamage(attacker, defender, 0).damage);
 
-	damageCache[attacker->unitId()][defender->unitId()] = static_cast<float>(damage) / attacker->getCount();
+	return static_cast<float>(damage) / attacker->getCount();
+}
+
+void DamageCache::cacheDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
+{
+	damageCache[attacker->unitId()][defender->unitId()] = computeDamagePerCreature(attacker, defender, hb);
 }
 
 void DamageCache::buildObstacleDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side)
@@ -152,12 +157,22 @@ void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleS
 
 int64_t DamageCache::getDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
 {
-	bool wasComputedBefore = damageCache[attacker->unitId()].count(defender->unitId());
+	auto attackerDamages = damageCache.find(attacker->unitId());
 
-	if (!wasComputedBefore)
-		cacheDamage(attacker, defender, hb);
+	if(attackerDamages != damageCache.end())
+	{
+		auto damage = attackerDamages->second.find(defender->unitId());
 
-	return damageCache[attacker->unitId()][defender->unitId()] * attacker->getCount();
+		if(damage != attackerDamages->second.end())
+			return damage->second * attacker->getCount();
+	}
+
+	float damagePerCreature = computeDamagePerCreature(attacker, defender, hb);
+
+	if(!frozen)
+		damageCache[attacker->unitId()][defender->unitId()] = damagePerCreature;
+
+	return damagePerCreature * attacker->getCount();
 }
 
 int64_t DamageCache::getObstacleDamage(const BattleHex & hex, const battle::Unit * defender)

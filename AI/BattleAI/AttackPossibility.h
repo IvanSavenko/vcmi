@@ -21,7 +21,9 @@ private:
 	std::unordered_map<uint32_t, float> unitValues;
 	std::map<BattleHex, std::unordered_map<uint32_t, int64_t>> obstacleDamage;
 	DamageCache * parent;
+	bool frozen = false;
 
+	float computeDamagePerCreature(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb) const;
 	void buildObstacleDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side);
 
 public:
@@ -38,6 +40,9 @@ public:
     /// Value of a single creature of this unit, as it was when the cache was built
 	float getOriginalValue(const battle::Unit * unit) const;
 	void buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side);
+
+	/// While frozen, the cache is only read and can be shared by several threads; damage it lacks is computed each time
+	bool setFrozen(bool value) { return std::exchange(frozen, value); }
 };
 
 /// <summary>

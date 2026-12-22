@@ -928,6 +928,24 @@ bool BattleExchangeEvaluator::canBeHitThisTurn(const AttackPossibility & ap)
 	return false;
 }
 
+ReachabilityMapCache::ReachabilityMapCache(const ReachabilityMapCache & other)
+	: unitReachabilityMap(other.unitReachabilityMap)
+{
+	for(const auto & [turn, otherData] : other.hexReachabilityPerTurn)
+	{
+		auto & data = hexReachabilityPerTurn[turn];
+
+		for(size_t i = 0; i < data.hexes.size(); ++i)
+		{
+			if(otherData.isValid[i].load(std::memory_order_acquire))
+			{
+				data.hexes[i] = otherData.hexes[i];
+				data.isValid[i].store(true, std::memory_order_relaxed);
+			}
+		}
+	}
+}
+
 void ReachabilityMapCache::update(const std::vector<battle::Units> & turnOrder, std::shared_ptr<HypotheticBattle> hb)
 {
 	for(auto turn : turnOrder)
@@ -956,15 +974,35 @@ void BattleExchangeEvaluator::updateReachabilityMap(std::shared_ptr<HypotheticBa
 
 const battle::Units & ReachabilityMapCache::getOneTurnReachableUnits(std::shared_ptr<CBattleInfoCallback> cb, std::shared_ptr<Environment> env, const std::vector<battle::Units> & turnOrder, uint8_t turn, const BattleHex & hex)
 {
-	auto & turnData = hexReachabilityPerTurn[turn];
+	PerTurnData * turnData = nullptr;
 
-	if (!turnData.isValid[hex.toInt()])
 	{
-		turnData.hexes[hex.toInt()] = computeOneTurnReachableUnits(cb, env, turnOrder, turn, hex);
-		turnData.isValid.set(hex.toInt());
+		std::shared_lock lock(perTurnMutex);
+		auto it = hexReachabilityPerTurn.find(turn);
+		if(it != hexReachabilityPerTurn.end())
+			turnData = &it->second;
 	}
 
-	return turnData.hexes[hex.toInt()];
+	if(!turnData)
+	{
+		std::unique_lock lock(perTurnMutex);
+		turnData = &hexReachabilityPerTurn.try_emplace(turn).first->second;
+	}
+
+	if(!turnData->isValid[hex.toInt()].load(std::memory_order_acquire))
+	{
+		// computed outside of the lock, so another thread may compute the same hex and its result is dropped
+		auto units = computeOneTurnReachableUnits(cb, env, turnOrder, turn, hex);
+		std::unique_lock lock(perTurnMutex);
+
+		if(!turnData->isValid[hex.toInt()].load(std::memory_order_relaxed))
+		{
+			turnData->hexes[hex.toInt()] = std::move(units);
+			turnData->isValid[hex.toInt()].store(true, std::memory_order_release);
+		}
+	}
+
+	return turnData->hexes[hex.toInt()];
 }
 
 battle::Units ReachabilityMapCache::computeOneTurnReachableUnits(std::shared_ptr<CBattleInfoCallback> cb, std::shared_ptr<Environment> env, const std::vector<battle::Units> & turnOrder, uint8_t turn, const BattleHex & hex)
