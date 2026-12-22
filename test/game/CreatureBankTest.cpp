@@ -11,20 +11,22 @@
 
 #include "GameStateTest.h"
 
+#include "../../lib/entities/artifact/CArtifact.h"
 #include "../../lib/CCreatureHandler.h"
 #include "../../lib/GameLibrary.h"
 #include "../../lib/constants/EntityIdentifiers.h"
 #include "../../lib/mapObjectConstructors/AObjectTypeHandler.h"
 #include "../../lib/mapObjectConstructors/CObjectClassesHandler.h"
 #include "../../lib/mapObjects/CRewardableObject.h"
+#include "../../lib/modding/ModScope.h"
 
 class CreatureBankTest : public GameStateTest
 {
 protected:
-	/// Configures Cyclops Stockpile with the provided map presets
-	std::shared_ptr<CRewardableObject> createBank(const std::function<void(Rewardable::Configuration &)> & preset)
+	/// Configures bank with the provided map presets
+	std::shared_ptr<CRewardableObject> createBank(Obj type, const std::function<void(Rewardable::Configuration &)> & preset)
 	{
-		auto & handler = LIBRARY->objtypeh->getHandlerFor(Obj::CREATURE_BANK, 0);
+		auto & handler = LIBRARY->objtypeh->getHandlerFor(type, 0);
 		auto object = std::dynamic_pointer_cast<CRewardableObject>(handler.create(gameState.get(), nullptr));
 		preset(object->configuration);
 		GameRandomizer randomizer(*gameState);
@@ -50,11 +52,33 @@ TEST_F(CreatureBankTest, upgradedStackPresence)
 
 	for(int i = 0; i < 20; ++i)
 	{
-		auto never = createBank([](auto & c){ c.presetVariable("map", "upgradedStack", JsonNode(false)); });
+		auto never = createBank(Obj::CREATURE_BANK, [](auto & c){ c.presetVariable("map", "upgradedStack", JsonNode(false)); });
 		EXPECT_EQ(countUpgradedStacks(never->configuration), 0);
 
 		// bank keeps only the rolled variant
-		auto always = createBank([](auto & c){ c.presetVariable("map", "upgradedStack", JsonNode(true)); });
+		auto always = createBank(Obj::CREATURE_BANK, [](auto & c){ c.presetVariable("map", "upgradedStack", JsonNode(true)); });
 		EXPECT_EQ(countUpgradedStacks(always->configuration), 1);
 	}
+}
+
+TEST_F(CreatureBankTest, fixedArtifacts)
+{
+	startTestGame();
+
+	const ArtifactID fixed(7); // Centaur's Axe
+	JsonNode artifacts;
+	artifacts.Vector().emplace_back();
+	artifacts.Vector().emplace_back(fixed.toArtifact()->getJsonKey());
+	artifacts.setModScope(ModScope::scopeGame());
+
+	auto bank = createBank(Obj::DRAGON_UTOPIA, [&](auto & c)
+	{
+		c.presetVariable("dice", "map", JsonNode(0)); // variant with 4 artifacts
+		c.presetVariable("map", "artifacts", artifacts);
+	});
+
+	const auto & granted = bank->configuration.info.at(0).reward.grantedArtifacts;
+	ASSERT_EQ(granted.size(), 4u);
+	EXPECT_EQ(granted[1], fixed);
+	EXPECT_NE(granted[0], fixed);
 }

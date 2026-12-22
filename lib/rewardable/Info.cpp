@@ -214,6 +214,13 @@ void Rewardable::Info::configureReward(Rewardable::Configuration & object, IGame
 	reward.secondary = randomizer.loadSecondaries(source["secondary"], variables);
 
 	reward.grantedArtifacts = randomizer.loadArtifacts(source["artifacts"], variables);
+
+	// Map may replace some of rolled artifacts. Null entries keep rolled artifact
+	// TODO: HotA order of artifact slots is assumed to match order of artifacts in object config
+	const auto & fixedArtifacts = object.getPresetVariable("map", "artifacts").Vector();
+	for(size_t i = 0; i < fixedArtifacts.size() && i < reward.grantedArtifacts.size(); ++i)
+		if(!fixedArtifacts[i].isNull())
+			reward.grantedArtifacts[i] = randomizer.loadArtifact(fixedArtifacts[i], variables);
 	reward.takenArtifacts = randomizer.loadArtifacts(source["takenArtifacts"], variables);
 	reward.takenArtifactSlots = randomizer.loadArtifactSlots(source["takenArtifactSlots"], variables);
 	reward.grantedScrolls = randomizer.loadSpells(source["scrolls"], variables);
