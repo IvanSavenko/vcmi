@@ -33,6 +33,10 @@ NetworkConnection::NetworkConnection(INetworkConnectionListener & listener, cons
 
 void NetworkConnection::setSocketOptions()
 {
+	boost::system::error_code endpointError;
+	auto endpoint = socket->remote_endpoint(endpointError);
+	remoteAddress = endpointError ? "unknown" : endpoint.address().to_string();
+
 	socket->set_option(boost::asio::ip::tcp::no_delay(true));
 
 	// iOS throws exception on attempt to set buffer size
@@ -265,6 +269,16 @@ void NetworkConnection::close()
 	});
 }
 
+std::string NetworkConnection::getRemoteAddress() const
+{
+	return remoteAddress;
+}
+
+void NetworkConnection::setRemoteAddress(const std::string & address)
+{
+	remoteAddress = address;
+}
+
 void NetworkConnection::closeSocket()
 {
 	boost::system::error_code ec;
@@ -329,4 +343,9 @@ void InternalConnection::close()
 
 	otherSideWeak.reset();
 	connectionActive = false;
+}
+
+std::string InternalConnection::getRemoteAddress() const
+{
+	return "internal";
 }

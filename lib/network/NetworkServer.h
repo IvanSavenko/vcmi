@@ -19,7 +19,11 @@ class NetworkServer : public INetworkConnectionListener, public INetworkServer
 
 	INetworkServerListener & listener;
 
+	bool behindProxy = false;
+
 	void connectionAccepted(std::shared_ptr<NetworkSocket>, const boost::system::error_code & ec);
+	void startConnection(const std::shared_ptr<NetworkSocket> & socket, const std::string & proxiedAddress);
+	void readProxyHeader(const std::shared_ptr<NetworkSocket> & socket, int attemptsLeft);
 	uint16_t startAsyncAccept();
 
 	void onDisconnected(const std::shared_ptr<INetworkConnection> & connection, const std::string & errorMessage) override;
@@ -30,4 +34,5 @@ public:
 	void receiveInternalConnection(std::shared_ptr<IInternalConnection> remoteConnection) override;
 
 	uint16_t start(uint16_t port) override;
+	void startBehindProxy(uint16_t port) override;
 };

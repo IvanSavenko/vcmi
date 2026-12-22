@@ -33,6 +33,7 @@ class NetworkConnection final : public INetworkConnection, public std::enable_sh
 	bool asyncWritesEnabled = false;
 	bool closeRequested = false; ///< encrypted connection will be closed once all queued data is sent
 	bool disconnectReported = false;
+	std::string remoteAddress;
 
 	void heartbeat();
 	void onError(const std::string & message);
@@ -62,6 +63,8 @@ public:
 	void close() override;
 	void sendPacket(const std::vector<std::byte> & message) override;
 	void setAsyncWritesEnabled(bool on) override;
+	std::string getRemoteAddress() const override;
+	void setRemoteAddress(const std::string & address);
 };
 
 class InternalConnection final : public IInternalConnection, public std::enable_shared_from_this<InternalConnection>
@@ -79,4 +82,5 @@ public:
 	void sendPacket(const std::vector<std::byte> & message) override;
 	void setAsyncWritesEnabled(bool on) override;
 	void close() override;
+	std::string getRemoteAddress() const override;
 };

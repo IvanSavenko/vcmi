@@ -23,6 +23,8 @@ public:
 	virtual void sendPacket(const std::vector<std::byte> & message) = 0;
 	virtual void setAsyncWritesEnabled(bool on) = 0;
 	virtual void close() = 0;
+	/// IP address of the other side, as reported by reverse proxy for connections that went through it
+	virtual std::string getRemoteAddress() const = 0;
 };
 
 /// Class for internal connections within single process, for use when TCP is not possible or not desired
@@ -54,6 +56,8 @@ public:
 	virtual ~INetworkServer() = default;
 
 	virtual uint16_t start(uint16_t port) = 0;
+	/// Accepts connections only from reverse proxy on localhost that sends PROXY protocol v1 header with address of the client
+	virtual void startBehindProxy(uint16_t port) = 0;
 	virtual void receiveInternalConnection(std::shared_ptr<IInternalConnection> remoteConnection) = 0;
 };
 
