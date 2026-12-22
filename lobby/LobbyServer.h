@@ -94,6 +94,9 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 
 	bool isAccountNameValid(const std::string & accountName) const;
 
+	/// Revokes cookie of linked account received over plaintext connection, since it may have been intercepted
+	bool rejectExposedCookie(const NetworkConnectionPtr & connection, const std::string & accountID, const std::string & accountCookie);
+
 	NetworkConnectionPtr findAccount(const std::string & accountID) const;
 	NetworkConnectionPtr findGameRoom(const std::string & gameRoomID) const;
 

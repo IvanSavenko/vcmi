@@ -60,6 +60,17 @@ std::string LobbyServer::sanitizeChatMessage(const std::string & inputString) co
 	return boost::trim_copy(sanitized);
 }
 
+bool LobbyServer::rejectExposedCookie(const NetworkConnectionPtr & connection, const std::string & accountID, const std::string & accountCookie)
+{
+	if(encryptedConnections.count(connection) || database->getAccountProvider(accountID).empty())
+		return false;
+
+	logGlobal->warn("%s: Access cookie of linked account received over plaintext connection, revoking it", accountID);
+	database->deleteAccessCookie(accountID, accountCookie);
+	sendOperationFailed(connection, "This account requires newer version of VCMI. Please update VCMI and log in again");
+	return true;
+}
+
 NetworkConnectionPtr LobbyServer::findAccount(const std::string & accountID) const
 {
 	for(const auto & account : activeAccounts)
@@ -616,6 +627,9 @@ void LobbyServer::receiveClientLogin(const NetworkConnectionPtr & connection, co
 	if(!database->isAccountIDExists(accountID))
 		return sendOperationFailed(connection, "Account not found");
 
+	if(rejectExposedCookie(connection, accountID, accountCookie))
+		return;
+
 	auto clientCookieStatus = database->getAccountCookieStatus(accountID, accountCookie);
 
 	if(clientCookieStatus == LobbyCookieStatus::INVALID && database->getAccountDisplayName(accountID).empty())
@@ -687,6 +701,9 @@ void LobbyServer::receiveServerLogin(const NetworkConnectionPtr & connection, co
 	std::string accountCookie = json["accountCookie"].String();
 	std::string version = json["version"].String();
 
+	if(rejectExposedCookie(connection, accountID, accountCookie))
+		return;
+
 	auto clientCookieStatus = database->getAccountCookieStatus(accountID, accountCookie);
 
 	if(clientCookieStatus == LobbyCookieStatus::INVALID)
@@ -714,6 +731,12 @@ void LobbyServer::receiveClientProxyLogin(const NetworkConnectionPtr & connectio
 	std::string gameRoomID = json["gameRoomID"].String();
 	std::string accountID = json["accountID"].String();
 	std::string accountCookie = json["accountCookie"].String();
+
+	if(rejectExposedCookie(connection, accountID, accountCookie))
+	{
+		connection->close();
+		return;
+	}
 
 	auto clientCookieStatus = database->getAccountCookieStatus(accountID, accountCookie);
 

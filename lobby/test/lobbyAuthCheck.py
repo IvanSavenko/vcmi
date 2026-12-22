@@ -193,6 +193,11 @@ def check():
 	# unknown state
 	assert 'expired' in http_request('GET', '/auth/start?state=0123')[2]
 
+	# cookie of linked account sent over plaintext connection is revoked
+	assert Lobby(encrypted=False).login(linked)['type'] == 'operationFailed'
+	assert Lobby().login(linked)['type'] == 'operationFailed'
+	assert Lobby(encrypted=False).login(guest2)['type'] == 'clientLoginSuccess'
+
 	# logout makes only its own cookie invalid, logout everywhere is ignored for guests
 	j = Lobby()
 	guest3 = j.register('Thirdguest')
@@ -202,7 +207,7 @@ def check():
 	assert Lobby().login(created)['type'] == 'operationFailed'
 	assert Lobby().login(again)['type'] == 'clientLoginSuccess'
 	Lobby().logout(again, everywhere=True)
-	assert Lobby().login(linked)['type'] == 'clientLoginSuccess'
+	assert Lobby().login(robert)['type'] == 'clientLoginSuccess'
 	assert Lobby().login(again)['type'] == 'operationFailed'
 
 	print('All lobby sign-in checks passed')
