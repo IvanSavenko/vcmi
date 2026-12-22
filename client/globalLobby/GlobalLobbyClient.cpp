@@ -388,7 +388,7 @@ void GlobalLobbyClient::receiveJoinRoomSuccess(const JsonNode & json)
 
 		std::string hostname = getServerHost();
 		uint16_t port = getServerPort();
-		GAME->server().connectToServer(hostname, port);
+		GAME->server().connectToServer(hostname, port, settings["lobby"]["encryption"].Bool());
 	}
 
 	// NOTE: must be set after GAME->server().resetStateForLobby call
@@ -489,7 +489,7 @@ void GlobalLobbyClient::connect()
 {
 	std::string hostname = getServerHost();
 	uint16_t port = getServerPort();
-	GAME->server().getNetworkHandler().connectToRemote(*this, hostname, port, false);
+	GAME->server().getNetworkHandler().connectToRemote(*this, hostname, port, settings["lobby"]["encryption"].Bool());
 }
 
 bool GlobalLobbyClient::isLoggedIn() const

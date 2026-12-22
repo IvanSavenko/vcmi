@@ -816,7 +816,7 @@
 			"type" : "object",
 			"additionalProperties" : false,
 			"default" : {},
-			"required" : [ "mapPreview", "hostname", "port", "roomPlayerLimit", "roomType", "roomMode", "languageRooms" ],
+			"required" : [ "mapPreview", "hostname", "port", "encryption", "webUrl", "roomPlayerLimit", "roomType", "roomMode", "languageRooms" ],
 			"properties" : {
 				"mapPreview" : {
 					"type" : "boolean",
@@ -829,6 +829,16 @@
 				"port" : {
 					"type" : "number",
 					"default" : 3031
+				},
+				"encryption" : {
+					"type" : "boolean",
+					"description" : "Use TLS for connections to lobby server. Required for sign-in with forum account",
+					"default" : false
+				},
+				"webUrl" : {
+					"type" : "string",
+					"description" : "Address of web pages of lobby server, opened in browser during sign-in",
+					"default" : "https://api.vcmi.eu"
 				},
 				"roomPlayerLimit" : {
 					"type" : "number",

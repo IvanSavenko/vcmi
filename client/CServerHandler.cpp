@@ -296,11 +296,11 @@ void CServerHandler::startLocalServerAndConnect(bool connectToLobby)
 	logNetwork->trace("\tStarting local server");
 	serverRunner->start(loadMode == ELoadMode::MULTI && !hotseatMode, connectToLobby, si);
 	logNetwork->trace("\tConnecting to local server");
-	connectToServer(getLocalHostname(), getLocalPort());
+	connectToServer(getLocalHostname(), getLocalPort(), false);
 	logNetwork->trace("\tWaiting for connection");
 }
 
-void CServerHandler::connectToServer(const std::string & addr, const ui16 port)
+void CServerHandler::connectToServer(const std::string & addr, const ui16 port, bool encrypted)
 {
 	setState(EClientState::CONNECTING);
 	serverHostname = addr;
@@ -314,7 +314,7 @@ void CServerHandler::connectToServer(const std::string & addr, const ui16 port)
 		Settings remotePort = settings.write["server"]["remotePort"];
 		remotePort->Integer() = port;
 
-		networkHandler->connectToRemote(*this, addr, port, false);
+		networkHandler->connectToRemote(*this, addr, port, encrypted);
 	}
 	else
 	{
@@ -1079,7 +1079,7 @@ void CServerHandler::debugStartTest(std::string filename, bool save)
 	startScenarioAfterConnection(selection, true);
 
 	if(settings["session"]["donotstartserver"].Bool())
-		connectToServer(getLocalHostname(), getLocalPort());
+		connectToServer(getLocalHostname(), getLocalPort(), false);
 	else
 		startLocalServerAndConnect(false);
 }
@@ -1308,7 +1308,7 @@ void CServerHandler::startLobbyPreview(const std::string & addr, ui16 port, std:
 {
 	lobbyPreviewMode = true;
 	onLobbyPreviewJoin = std::move(onJoin);
-	connectToServer(addr, port);
+	connectToServer(addr, port, false);
 }
 
 void CServerHandler::onLobbyPreviewResponse(LobbyModsCheck & pack)

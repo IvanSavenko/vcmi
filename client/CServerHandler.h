@@ -202,7 +202,8 @@ public:
 	void showMainMenu();
 	void resetStateForLobby(EStartMode mode, ESelectionScreen screen, EServerMode serverMode, const std::vector<std::string> & playerNames);
 	void startLocalServerAndConnect(bool connectToLobby);
-	void connectToServer(const std::string & addr, const ui16 port);
+	/// encrypted: use TLS, only for connections to game server through lobby
+	void connectToServer(const std::string & addr, const ui16 port, bool encrypted);
 
 	GameChatHandler & getGameChat();
 	GlobalLobbyClient & getGlobalLobby();
