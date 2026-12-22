@@ -15,6 +15,8 @@
 #include "../../lib/spells/ISpellMechanics.h"
 #include "../../lib/spells/ObstacleCasterProxy.h"
 #include "../../lib/battle/CObstacleInstance.h"
+
+#include <tbb/parallel_for.h>
 #include "../../lib/battle/CombatValue.h"
 #include "../../lib/CCreatureHandler.h"
 
@@ -34,11 +36,6 @@ float DamageCache::computeDamagePerCreature(const battle::Unit * attacker, const
 	auto damage = averageDmg(hb->battleEstimateDamage(attacker, defender, 0).damage);
 
 	return static_cast<float>(damage) / attacker->getCount();
-}
-
-void DamageCache::cacheDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
-{
-	damageCache[attacker->unitId()][defender->unitId()] = computeDamagePerCreature(attacker, defender, hb);
 }
 
 void DamageCache::buildObstacleDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side)
@@ -139,6 +136,8 @@ void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleS
 			enemyUnits.push_back(stack);
 	}
 
+	std::vector<std::pair<const battle::Unit *, const battle::Unit *>> attacks;
+
 	for(auto ourUnit : ourUnits)
 	{
 		if(!ourUnit->alive())
@@ -148,11 +147,21 @@ void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleS
 		{
 			if(enemyUnit->alive())
 			{
-				cacheDamage(ourUnit, enemyUnit, hb);
-				cacheDamage(enemyUnit, ourUnit, hb);
+				attacks.emplace_back(ourUnit, enemyUnit);
+				attacks.emplace_back(enemyUnit, ourUnit);
 			}
 		}
 	}
+
+	// each estimate runs the damage script, and the AI waits for all of them before every decision
+	std::vector<float> damages(attacks.size());
+	tbb::parallel_for(size_t(0), attacks.size(), [&](size_t i)
+	{
+		damages[i] = computeDamagePerCreature(attacks[i].first, attacks[i].second, hb);
+	});
+
+	for(size_t i = 0; i < attacks.size(); ++i)
+		damageCache[attacks[i].first->unitId()][attacks[i].second->unitId()] = damages[i];
 }
 
 int64_t DamageCache::getDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb)
