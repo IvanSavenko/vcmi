@@ -24,6 +24,8 @@ struct BattleAISettings
 	int waitedAttacks = -1;
 	/// Whether a unit that can attack also considers moving towards enemies it can not reach this turn
 	bool moveTowardsUnreachableWithAttack = true;
+	/// Turns for which a unit avoids positions that block the way of our stronger units, 0 disables the check
+	int blockingCheckTurns = 2;
 
 	/// Settings of given AI type ("enemy", "neutral" or "autocombat") for given game difficulty
 	static BattleAISettings load(const std::string & aiType, int difficulty);

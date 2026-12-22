@@ -4,7 +4,7 @@
 	"title" : "BattleAI settings format",
 	"description" : "Settings of BattleAI for one type of AI at one difficulty",
 	"additionalProperties" : false,
-	"required" : [ "useSpells", "simulationTurns", "spellCastChance", "topCasts", "waitedAttacks", "moveTowardsUnreachableWithAttack" ],
+	"required" : [ "useSpells", "simulationTurns", "spellCastChance", "topCasts", "waitedAttacks", "moveTowardsUnreachableWithAttack", "blockingCheckTurns" ],
 	"properties" : {
 		"useSpells" : {
 			"type" : "boolean",
@@ -34,6 +34,12 @@
 		"moveTowardsUnreachableWithAttack" : {
 			"type" : "boolean",
 			"description" : "Whether a unit that can attack also considers moving towards enemies it can not reach this turn"
+		},
+		"blockingCheckTurns" : {
+			"type" : "number",
+			"minimum" : 0,
+			"maximum" : 2,
+			"description" : "Turns for which a unit avoids positions that block the way of our stronger units. 0 disables the check"
 		}
 	}
 }

@@ -447,6 +447,9 @@ BattleAction BattleEvaluator::moveOrAttack(
 
 BattleHexArray BattleEvaluator::findBlockingPositions(const CStack * stack, const BattleHexArray & positions)
 {
+	if(settings.blockingCheckTurns == 0)
+		return {};
+
 	// every check simulates the reachability of each of our units, so positions are checked in parallel
 	std::vector<BattleHex> candidates(positions.begin(), positions.end());
 	std::vector<uint8_t> blocking(candidates.size());
