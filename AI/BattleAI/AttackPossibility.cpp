@@ -101,7 +101,7 @@ void DamageCache::buildObstacleDamageCache(std::shared_ptr<HypotheticBattle> hb,
 	}
 }
 
-void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side)
+void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side, const std::set<uint32_t> * changedUnits)
 {
 	if(parent == nullptr)
 	{
@@ -136,6 +136,16 @@ void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleS
 			enemyUnits.push_back(stack);
 	}
 
+	const bool onlyChanged = changedUnits && parent;
+
+	if(onlyChanged)
+		damageCache = parent->damageCache;
+
+	auto isChanged = [&](const battle::Unit * unit)
+	{
+		return !onlyChanged || changedUnits->count(unit->unitId());
+	};
+
 	std::vector<std::pair<const battle::Unit *, const battle::Unit *>> attacks;
 
 	for(auto ourUnit : ourUnits)
@@ -145,7 +155,7 @@ void DamageCache::buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleS
 
 		for(auto enemyUnit : enemyUnits)
 		{
-			if(enemyUnit->alive())
+			if(enemyUnit->alive() && (isChanged(ourUnit) || isChanged(enemyUnit)))
 			{
 				attacks.emplace_back(ourUnit, enemyUnit);
 				attacks.emplace_back(enemyUnit, ourUnit);

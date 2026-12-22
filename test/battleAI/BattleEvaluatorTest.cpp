@@ -191,6 +191,30 @@ TEST_F(BattleEvaluatorTest, DragonBreathStillDamagesAnAllyBehindTheTarget)
 	EXPECT_GT(attack.collateralDamageReduce, 0);
 }
 
+TEST_F(BattleEvaluatorTest, NestedDamageCacheEstimatesOnlyChangedUnitsAgain)
+{
+	auto * ours = addStack(BattleSide::DEFENDER, creatureByName("core:swordsman"), BattleHex(14, 5), 20);
+	auto * changed = addStack(BattleSide::ATTACKER, creatureByName("core:griffin"), BattleHex(1, 3), 10);
+	auto * untouched = addStack(BattleSide::ATTACKER, creatureByName("core:griffin"), BattleHex(1, 7), 10);
+	evaluateAsDefender();
+
+	const std::vector<Bonus> attackBonus = {Bonus(BonusDuration::PERMANENT, BonusType::PRIMARY_SKILL, BonusSource::OTHER, 20, BonusSourceID(), BonusSubtypeID(PrimarySkill::ATTACK))};
+	auto state = std::make_shared<HypotheticBattle>(gameHandler.get(), hypotheticalBattle);
+	state->getForUpdate(changed->unitId())->addUnitBonus(attackBonus);
+	// changed as well, but not reported as changed, so its damage has to come from the parent
+	state->getForUpdate(untouched->unitId())->addUnitBonus(attackBonus);
+
+	const std::set<uint32_t> changedUnits = {changed->unitId()};
+	DamageCache inner(&damageCache);
+	inner.buildDamageCache(state, BattleSide::DEFENDER, &changedUnits);
+
+	const auto * oursAfter = state->battleGetUnitByID(ours->unitId());
+	EXPECT_GT(inner.getDamage(state->battleGetUnitByID(changed->unitId()), oursAfter, state),
+		damageCache.getDamage(changed, ours, hypotheticalBattle));
+	EXPECT_EQ(inner.getDamage(state->battleGetUnitByID(untouched->unitId()), oursAfter, state),
+		damageCache.getDamage(untouched, ours, hypotheticalBattle));
+}
+
 TEST_F(BattleEvaluatorTest, DoubleAttackReceivesOnlyOneRetaliation)
 {
 	const auto * griffins = addStack(BattleSide::ATTACKER, creatureByName("core:royalGriffin"), BattleHex(8, 5), 50);

@@ -1050,7 +1050,17 @@ bool BattleEvaluator::attemptCastingSpell(const CStack * activeStack)
 		DamageCache safeCopy = damageCache;
 		DamageCache innerCache(&safeCopy);
 
-		innerCache.buildDamageCache(state, side);
+		if(settings.recomputeAllDamageAfterCast)
+			innerCache.buildDamageCache(state, side);
+		else
+		{
+			// damage of units the cast did not touch stays as it was, unless the damage depends on the battle itself
+			std::set<uint32_t> changedUnits;
+			for(const auto & entry : state->stackStates)
+				changedUnits.insert(entry.first);
+
+			innerCache.buildDamageCache(state, side, &changedUnits);
+		}
 
 		if(cachedAttack.ap && cachedAttack.waited)
 		{

@@ -38,7 +38,8 @@ public:
 	int64_t getOriginalDamage(const battle::Unit * attacker, const battle::Unit * defender, std::shared_ptr<CBattleInfoCallback> hb);
     /// Value of a single creature of this unit, as it was when the cache was built
 	float getOriginalValue(const battle::Unit * unit) const;
-	void buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side);
+	/// Estimates damage between opposing units. A nested cache given changed units takes the rest from its parent
+	void buildDamageCache(std::shared_ptr<HypotheticBattle> hb, BattleSide side, const std::set<uint32_t> * changedUnits = nullptr);
 
 	/// While frozen, the cache is only read and can be shared by several threads; damage it lacks is computed each time
 	bool setFrozen(bool value) { return std::exchange(frozen, value); }
