@@ -32,7 +32,9 @@ class GlobalLobbyClient final : public INetworkClientListener, boost::noncopyabl
 
 	std::shared_ptr<INetworkConnection> networkConnection;
 	std::string currentGameRoomUUID;
+	std::string authState; ///< identifies sign-in via external service, if one is in progress
 	bool accountLoggedIn = false;
+	bool disconnectExpected = false; ///< lobby closes connection after logout
 
 	std::weak_ptr<GlobalLobbyLoginWindow> loginWindow;
 	std::weak_ptr<GlobalLobbyWindow> lobbyWindow;
@@ -54,6 +56,8 @@ class GlobalLobbyClient final : public INetworkClientListener, boost::noncopyabl
 	void receiveMatchesHistory(const JsonNode & json);
 	void receiveJoinRoomSuccess(const JsonNode & json);
 	void receiveInviteReceived(const JsonNode & json);
+	void receiveAuthStarted(const JsonNode & json);
+	void receiveAuthNameRequired(const JsonNode & json);
 
 	std::shared_ptr<GlobalLobbyLoginWindow> createLoginWindow();
 	std::shared_ptr<GlobalLobbyWindow> createLobbyWindow();
@@ -61,6 +65,7 @@ class GlobalLobbyClient final : public INetworkClientListener, boost::noncopyabl
 	void setAccountID(const std::string & accountID);
 	void setAccountCookie(const std::string & accountCookie);
 	void setAccountDisplayName(const std::string & accountDisplayName);
+	void setAccountProvider(const std::string & provider);
 
 	const JsonNode & getCurrentAccountDetails() const;
 
@@ -81,6 +86,8 @@ public:
 	const std::string & getAccountID() const;
 	const std::string & getAccountCookie() const;
 	const std::string & getAccountDisplayName() const;
+	/// External service that stored account is linked to, empty for guest accounts
+	const std::string & getAccountProvider() const;
 	const std::string & getServerHost() const;
 	uint16_t getServerPort() const;
 
@@ -94,6 +101,13 @@ public:
 	void sendMessage(const JsonNode & data);
 	void sendClientRegister(const std::string & accountName);
 	void sendClientLogin();
+	/// Starts sign-in via external service in browser. linkGuest: link stored guest account to signed in identity
+	void sendClientAuthStart(const std::string & provider, bool linkGuest);
+	void sendClientAuthChooseName(const std::string & displayName);
+	/// Makes stored access cookie invalid and forgets stored account
+	void sendClientLogout(bool everywhere);
+	/// Opens sign-in page of the lobby in browser, for sign-in that is in progress
+	void openAuthPage() const;
 	void sendOpenRoom(const std::string & mode, int playerLimit);
 	void addChannel(const std::string & channel);
 	void closeChannel(const std::string & channel);

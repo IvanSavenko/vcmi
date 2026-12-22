@@ -144,6 +144,8 @@ public:
 
 	/// Window has focus
 	bool hasFocus() final;
+	void raiseWindow() final;
+	void openUrl(const std::string & url) final;
 
 	Point getLogicalResolution() const final;
 

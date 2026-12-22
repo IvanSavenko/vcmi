@@ -94,6 +94,12 @@ public:
 	/// Window has focus
 	virtual bool hasFocus() = 0;
 
+	/// Brings game window to foreground, e.g. once user finished sign-in in browser
+	virtual void raiseWindow() = 0;
+
+	/// Opens URL in default browser of the system
+	virtual void openUrl(const std::string & url) = 0;
+
 	virtual void setColorScheme(ColorScheme scheme) = 0;
 
 	/// This backend renders in software only; there are no GPU layers to draw into

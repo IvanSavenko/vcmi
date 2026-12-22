@@ -786,6 +786,17 @@ std::vector<Point> ScreenHandler::getSupportedResolutions( int displayIndex) con
 	return result;
 }
 
+void ScreenHandler::raiseWindow()
+{
+	SDL_RaiseWindow(mainWindow);
+}
+
+void ScreenHandler::openUrl(const std::string & url)
+{
+	if(SDL_OpenURL(url.c_str()) != 0)
+		logGlobal->error("Failed to open URL %s: %s", url, SDL_GetError());
+}
+
 bool ScreenHandler::hasFocus()
 {
 	ui32 flags = SDL_GetWindowFlags(mainWindow);

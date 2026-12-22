@@ -20,6 +20,7 @@
 #include "../GameEngine.h"
 #include "../GameInstance.h"
 #include "../gui/WindowHandler.h"
+#include "render/IScreenHandler.h"
 #include "../mainmenu/CMainMenu.h"
 #include "media/ISoundPlayer.h"
 #include "../windows/InfoWindows.h"
@@ -125,6 +126,12 @@ void GlobalLobbyClient::onPacketReceived(const std::shared_ptr<INetworkConnectio
 	if(json["type"].String() == "matchesHistory")
 		return receiveMatchesHistory(json);
 
+	if(json["type"].String() == "authStarted")
+		return receiveAuthStarted(json);
+
+	if(json["type"].String() == "authNameRequired")
+		return receiveAuthNameRequired(json);
+
 	logGlobal->error("Received unexpected message from lobby server: %s", json["type"].String());
 }
 
@@ -139,8 +146,10 @@ void GlobalLobbyClient::receiveAccountCreated(const JsonNode & json)
 		setAccountID(json["accountID"].String());
 		setAccountDisplayName(json["displayName"].String());
 		setAccountCookie(json["accountCookie"].String());
+		setAccountProvider(json["provider"].String());
 	}
 
+	authState.clear();
 	sendClientLogin();
 }
 
@@ -148,6 +157,7 @@ void GlobalLobbyClient::receiveOperationFailed(const JsonNode & json)
 {
 	auto loginWindowPtr = loginWindow.lock();
 
+	authState.clear();
 	if(loginWindowPtr)
 		loginWindowPtr->onConnectionFailed(json["reason"].String());
 
@@ -161,6 +171,7 @@ void GlobalLobbyClient::receiveClientLoginSuccess(const JsonNode & json)
 	setAccountID(getAccountID());
 	setAccountDisplayName(json["displayName"].String());
 	setAccountCookie(json["accountCookie"].String());
+	setAccountProvider(json["provider"].String());
 
 	auto loginWindowPtr = loginWindow.lock();
 
@@ -168,6 +179,41 @@ void GlobalLobbyClient::receiveClientLoginSuccess(const JsonNode & json)
 		throw std::runtime_error("lobby connection finished without active login window!");
 
 	loginWindowPtr->onLoginSuccess();
+}
+
+void GlobalLobbyClient::receiveAuthStarted(const JsonNode & json)
+{
+	authState = json["state"].String();
+
+	// state becomes part of URL - accept only what lobby is expected to send
+	if(authState.empty() || !std::all_of(authState.begin(), authState.end(), [](char c){ return std::isxdigit(static_cast<unsigned char>(c)); }))
+	{
+		authState.clear();
+		logGlobal->error("Lobby sent invalid sign-in state!");
+		return;
+	}
+
+	openAuthPage();
+
+	auto loginWindowPtr = loginWindow.lock();
+	if(loginWindowPtr)
+		loginWindowPtr->onAuthStarted();
+}
+
+void GlobalLobbyClient::receiveAuthNameRequired(const JsonNode & json)
+{
+	auto loginWindowPtr = loginWindow.lock();
+	if(loginWindowPtr)
+		loginWindowPtr->onAuthNameRequired(json["suggestedName"].String(), json["reason"].String());
+}
+
+void GlobalLobbyClient::openAuthPage() const
+{
+	if(authState.empty())
+		return;
+
+	// URL is built by client instead of being sent by lobby, so plaintext connection can not be used to send user to phishing page
+	ENGINE->screenHandler().openUrl(settings["lobby"]["webUrl"].String() + "/auth/start?state=" + authState);
 }
 
 void GlobalLobbyClient::receiveChatHistory(const JsonNode & json)
@@ -433,6 +479,47 @@ void GlobalLobbyClient::sendClientLogin()
 	sendMessage(toSend);
 }
 
+void GlobalLobbyClient::sendClientAuthStart(const std::string & provider, bool linkGuest)
+{
+	JsonNode toSend;
+	toSend["type"].String() = "clientAuthStart";
+	toSend["provider"].String() = provider;
+	toSend["language"].String() = Languages::getPreferredLanguage();
+	toSend["version"].String() = VCMI_VERSION_STRING;
+
+	if(linkGuest)
+	{
+		toSend["linkAccountID"].String() = getAccountID();
+		toSend["linkAccountCookie"].String() = getAccountCookie();
+	}
+
+	sendMessage(toSend);
+}
+
+void GlobalLobbyClient::sendClientAuthChooseName(const std::string & displayName)
+{
+	JsonNode toSend;
+	toSend["type"].String() = "clientAuthChooseName";
+	toSend["displayName"].String() = displayName;
+	sendMessage(toSend);
+}
+
+void GlobalLobbyClient::sendClientLogout(bool everywhere)
+{
+	JsonNode toSend;
+	toSend["type"].String() = "clientLogout";
+	toSend["accountID"].String() = getAccountID();
+	toSend["accountCookie"].String() = getAccountCookie();
+	toSend["everywhere"].Bool() = everywhere;
+
+	disconnectExpected = true;
+	sendMessage(toSend);
+
+	// empty object instead of null, otherwise account of another vcmi.eu host would be used instead
+	Settings accountDetails = persistentStorage.write["lobby"][getServerHost()];
+	accountDetails->Struct().clear();
+}
+
 void GlobalLobbyClient::onConnectionFailed(const std::string & errorMessage)
 {
 	std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
@@ -453,6 +540,13 @@ void GlobalLobbyClient::onDisconnected(const std::shared_ptr<INetworkConnection>
 	assert(connection == networkConnection);
 	networkConnection.reset();
 	accountLoggedIn = false;
+	authState.clear();
+
+	if(disconnectExpected)
+	{
+		disconnectExpected = false;
+		return;
+	}
 
 	while (!ENGINE->windows().findWindows<GlobalLobbyWindow>().empty())
 	{
@@ -621,6 +715,17 @@ void GlobalLobbyClient::setAccountCookie(const std::string & accountCookie)
 {
 	Settings configCookie = persistentStorage.write["lobby"][getServerHost()]["accountCookie"];
 	configCookie->String() = accountCookie;
+}
+
+void GlobalLobbyClient::setAccountProvider(const std::string & provider)
+{
+	Settings configProvider = persistentStorage.write["lobby"][getServerHost()]["provider"];
+	configProvider->String() = provider;
+}
+
+const std::string & GlobalLobbyClient::getAccountProvider() const
+{
+	return getCurrentAccountDetails()["provider"].String();
 }
 
 void GlobalLobbyClient::setAccountDisplayName(const std::string & accountDisplayName)
