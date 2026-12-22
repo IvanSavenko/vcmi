@@ -21,6 +21,10 @@
 #include "../GameInstance.h"
 #include "../gui/WindowHandler.h"
 #include "render/IScreenHandler.h"
+
+#ifdef VCMI_IOS
+#include "../ios/utils.h"
+#endif
 #include "../mainmenu/CMainMenu.h"
 #include "media/ISoundPlayer.h"
 #include "../windows/InfoWindows.h"
@@ -149,6 +153,9 @@ void GlobalLobbyClient::receiveAccountCreated(const JsonNode & json)
 		setAccountProvider(json["provider"].String());
 	}
 
+	if(!authState.empty())
+		ENGINE->dispatchMainThread([](){ ENGINE->screenHandler().raiseWindow(); });
+
 	authState.clear();
 	sendClientLogin();
 }
@@ -202,6 +209,8 @@ void GlobalLobbyClient::receiveAuthStarted(const JsonNode & json)
 
 void GlobalLobbyClient::receiveAuthNameRequired(const JsonNode & json)
 {
+	ENGINE->dispatchMainThread([](){ ENGINE->screenHandler().raiseWindow(); });
+
 	auto loginWindowPtr = loginWindow.lock();
 	if(loginWindowPtr)
 		loginWindowPtr->onAuthNameRequired(json["suggestedName"].String(), json["reason"].String());
@@ -213,7 +222,17 @@ void GlobalLobbyClient::openAuthPage() const
 		return;
 
 	// URL is built by client instead of being sent by lobby, so plaintext connection can not be used to send user to phishing page
-	ENGINE->screenHandler().openUrl(settings["lobby"]["webUrl"].String() + "/auth/start?state=" + authState);
+	std::string url = settings["lobby"]["webUrl"].String() + "/auth/start?state=" + authState;
+
+#if defined(VCMI_IOS)
+	// sign-in sheet inside the app, closed automatically once lobby page redirects to vcmi://
+	iOS_utils::openWebAuthenticationSession(url + "&return=1");
+#elif defined(VCMI_ANDROID)
+	// page offers vcmi:// link that brings game back from browser
+	ENGINE->screenHandler().openUrl(url + "&return=1");
+#else
+	ENGINE->screenHandler().openUrl(url);
+#endif
 }
 
 void GlobalLobbyClient::receiveChatHistory(const JsonNode & json)

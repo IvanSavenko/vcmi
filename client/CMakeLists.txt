@@ -464,6 +464,7 @@ if(WIN32)
 elseif(IOS)
 	target_link_libraries(vcmiclientcommon PRIVATE
 		iOS_utils
+		"-framework AuthenticationServices"
 	)
 endif()
 

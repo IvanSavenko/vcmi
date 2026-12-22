@@ -70,6 +70,7 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 		std::string linkAccountID; ///< guest account that will be linked to identity, if any
 		std::chrono::steady_clock::time_point expiration;
 		bool granted = false; ///< user confirmed in browser that this sign-in was requested by them
+		bool returnToApp = false; ///< mobile client that can be reopened via vcmi:// link from browser
 		std::optional<LobbyAuthIdentity> identity; ///< confirmed identity that still needs display name for new account
 	};
 

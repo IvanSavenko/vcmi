@@ -17,4 +17,7 @@ void showLoadingIndicator();
 void hideLoadingIndicator();
 
 void hapticFeedback();
+
+/// Opens URL in browser sheet over the game, which closes once page navigates to vcmi:// URL
+void openWebAuthenticationSession(const std::string & url);
 }

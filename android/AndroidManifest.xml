@@ -135,6 +135,21 @@
 			android:screenOrientation="fullSensor" />
 
 		<activity
+			android:name=".ActivityLobbyAuthReturn"
+			android:excludeFromRecents="true"
+			android:exported="true"
+			android:noHistory="true"
+			android:taskAffinity=""
+			android:theme="@style/TranslucentTheme">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="vcmi" android:host="lobby-auth" />
+			</intent-filter>
+		</activity>
+
+		<activity
 			android:name=".ActivityQuitConfirm"
 			android:excludeFromRecents="true"
 			android:exported="false"

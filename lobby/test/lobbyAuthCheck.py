@@ -94,10 +94,10 @@ def forum_reply(location, external_id, username, secret=SECRET):
 	return callback.path + '?' + urllib.parse.urlencode({'sso': payload, 'sig': signature})
 
 
-def sign_in(lobby, external_id, username, **link):
+def sign_in(lobby, external_id, username, mobile=False, **link):
 	"""Runs browser part of sign-in. Returns text of final page"""
 	state = lobby.auth_start(**link)['state']
-	status, _, page = http_request('GET', '/auth/start?state=' + state)
+	status, _, page = http_request('GET', '/auth/start?state=' + state + ('&return=1' if mobile else ''))
 	assert status == 200 and 'Grant access to my account' in page and state in page
 	status, location, _ = http_request('POST', '/auth/grant', {'state': state})
 	assert status == 303, status
@@ -110,7 +110,7 @@ def check():
 	# new account named after forum user
 	a = Lobby()
 	page = sign_in(a, '101', 'Forumuser')
-	assert 'Signed in as Forumuser' in page, page
+	assert 'Signed in as Forumuser' in page and 'vcmi://' not in page, page
 	created = a.wait('accountCreated')
 	assert created['type'] == 'accountCreated' and created['provider'] == 'forum' and created['displayName'] == 'Forumuser', created
 	success = a.login(created)
@@ -118,7 +118,7 @@ def check():
 
 	# same identity on another device gets the same account
 	b = Lobby()
-	sign_in(b, '101', 'Forumuser')
+	assert 'vcmi://lobby-auth' in sign_in(b, '101', 'Forumuser', mobile=True)
 	again = b.wait('accountCreated')
 	assert again['accountID'] == created['accountID'] and again['accountCookie'] != created['accountCookie']
 

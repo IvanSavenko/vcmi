@@ -23,6 +23,9 @@
 static constexpr auto authTimeout = std::chrono::minutes(10);
 static constexpr size_t maxPendingAuths = 1000;
 
+/// vcmi:// scheme is registered only by mobile clients, which request this link when opening sign-in page
+static const std::string returnToAppHtml = R"(<p><a class="return" href="vcmi://lobby-auth">Return to VCMI</a></p><script>setTimeout(function() { window.location = "vcmi://lobby-auth"; }, 500);</script>)";
+
 static std::string escapeHtml(const std::string & text)
 {
 	std::string result;
@@ -200,11 +203,13 @@ std::string LobbyServer::completeAuth(const std::string & provider, const LobbyA
 		return expiredMessage;
 	}
 
+	const std::string returnLink = it->second.returnToApp ? returnToAppHtml : "";
+
 	if(!identity.error.empty())
 	{
 		pendingAuths.erase(it);
 		sendOperationFailed(connection, identity.error);
-		return escapeHtml(identity.error);
+		return escapeHtml(identity.error) + returnLink;
 	}
 
 	std::string linkAccountID = it->second.linkAccountID;
@@ -219,11 +224,11 @@ std::string LobbyServer::completeAuth(const std::string & provider, const LobbyA
 		{
 			std::string error = "This account is already linked to lobby account " + displayName;
 			sendOperationFailed(connection, error);
-			return escapeHtml(error);
+			return escapeHtml(error) + returnLink;
 		}
 
 		issueAccessCookie(connection, accountID);
-		return "Signed in as " + escapeHtml(displayName) + ". You can now return to VCMI.";
+		return "Signed in as " + escapeHtml(displayName) + ". You can now return to VCMI." + returnLink;
 	}
 
 	if(!linkAccountID.empty())
@@ -235,7 +240,7 @@ std::string LobbyServer::completeAuth(const std::string & provider, const LobbyA
 		logGlobal->info("Linked account %s to %s identity %s", linkAccountID, provider, identity.externalID);
 
 		issueAccessCookie(connection, linkAccountID);
-		return "Lobby account " + escapeHtml(database->getAccountDisplayName(linkAccountID)) + " is now linked. You can now return to VCMI.";
+		return "Lobby account " + escapeHtml(database->getAccountDisplayName(linkAccountID)) + " is now linked. You can now return to VCMI." + returnLink;
 	}
 
 	it->second.identity = identity;
@@ -245,13 +250,13 @@ std::string LobbyServer::completeAuth(const std::string & provider, const LobbyA
 	if(!reason.empty())
 	{
 		sendAuthNameRequired(connection, identity.username, reason);
-		return "Please return to VCMI and choose your name in the lobby.";
+		return "Please return to VCMI and choose your name in the lobby." + returnLink;
 	}
 
 	PendingAuth pending = it->second;
 	pendingAuths.erase(it);
 	createAccountForIdentity(connection, pending, identity.username);
-	return "Signed in as " + escapeHtml(identity.username) + ". You can now return to VCMI.";
+	return "Signed in as " + escapeHtml(identity.username) + ". You can now return to VCMI." + returnLink;
 }
 
 HttpResponse LobbyServer::authPage(const std::string & title, const std::string & message) const
@@ -276,6 +281,10 @@ HttpResponse LobbyServer::onAuthHttpRequest(const HttpRequest & request)
 		auto stateIt = request.query.find("state");
 		if(stateIt == request.query.end() || !pendingAuths.count(stateIt->second))
 			return authPage("Sign-in failed", expiredMessage);
+
+		auto returnIt = request.query.find("return");
+		if(returnIt != request.query.end() && returnIt->second == "1")
+			pendingAuths.at(stateIt->second).returnToApp = true;
 
 		// state is used as-is in the page - only states created by lobby reach this point
 		HttpResponse response = authPage("", "");
