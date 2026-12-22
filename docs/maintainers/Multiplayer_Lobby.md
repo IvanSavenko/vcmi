@@ -33,21 +33,11 @@ All operational scripts live in [`scripts/lobby/`](scripts/lobby/). Copy the dir
 
 ## Upgrade
 
-The upgrade is a **two-stage** process because `sqldiff` will occasionally "patch" a table by dropping and recreating it, silently losing every row. Always review the generated SQL before applying.
-
 ```sh
-# Stage 1 — generate diff. Lobby keeps running; .deb is not installed yet.
 ./upgrade.sh /root/vcmi-lobby-new.deb
-# Inspect /root/lobby-upgrade.sql. Edit out any unwanted DROP / CREATE
-# TABLE rewrites — replace them with hand-written ALTER TABLE statements.
-
-# Stage 2 — apply reviewed diff.
-./upgrade.sh /root/vcmi-lobby-new.deb /root/lobby-upgrade.sql
 ```
 
-Stage 2 takes a fresh backup at `/root/lobby-backup-pre-upgrade.db`, stops the running lobby (graceful first, then SIGKILL if needed), installs the .deb, applies the SQL exactly as given, and restarts.
-
-A non-empty residual `sqldiff` after apply is **expected** — differences in column order, index naming, etc. persist without affecting correctness. The script prints them for information only and does not abort.
+The script takes a backup at `/root/lobby-backup-pre-upgrade.db`, stops the running lobby (graceful first, then SIGKILL if needed), installs the .deb and restarts it. The lobby upgrades the schema of its database on start; the script prints schema version (`PRAGMA user_version`) before and after the upgrade. Do not patch the database with `sqldiff`: some upgrades rename columns or transform data, which `sqldiff` can only express by recreating tables, losing every row.
 
 ## Migration
 

@@ -26,6 +26,8 @@ class LobbyDatabase
 	SQLiteStatementPtr insertChatMessageStatement;
 	SQLiteStatementPtr insertAccountStatement;
 	SQLiteStatementPtr insertAccessCookieStatement;
+	SQLiteStatementPtr deleteExcessAccessCookiesStatement;
+	SQLiteStatementPtr updateAccessCookieUseTimeStatement;
 	SQLiteStatementPtr insertGameRoomStatement;
 	SQLiteStatementPtr insertGameRoomModStatement;
 	SQLiteStatementPtr insertGameRoomPlayersStatement;
@@ -68,6 +70,7 @@ class LobbyDatabase
 	SQLiteStatementPtr isAccountIDExistsStatement;
 	SQLiteStatementPtr isAccountNameExistsStatement;
 
+	void upgradeSchema();
 	void prepareStatements();
 	void clearOldData();
 
@@ -132,4 +135,7 @@ public:
 	bool isAccountIDExists(const std::string & accountID);
 
 	void printPerformanceStatistics();
+
+	/// Removes access cookies and accounts that were not used for too long
+	void removeExpiredData();
 };

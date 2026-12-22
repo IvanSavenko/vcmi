@@ -11,6 +11,55 @@
 #include "LobbyDatabase.h"
 
 #include "SQLiteConnection.h"
+#include "LobbyCrypto.h"
+
+void LobbyDatabase::upgradeSchema()
+{
+	int version = 0;
+	auto versionStatement = database->prepare("PRAGMA user_version");
+	if(versionStatement->execute())
+		versionStatement->getColumns(version);
+	versionStatement.reset();
+
+	if(version < 1)
+	{
+		logGlobal->info("Upgrading database schema to version 1: hashed access cookies with last use time");
+		database->execute(R"(
+			BEGIN;
+			ALTER TABLE accountCookies RENAME COLUMN cookieUUID TO cookieHash;
+			ALTER TABLE accountCookies ADD COLUMN lastUsedTime TIMESTAMP NOT NULL DEFAULT 0;
+			UPDATE accountCookies SET lastUsedTime = creationTime;
+			CREATE INDEX idx_accountCookies_lastUsedTime ON accountCookies(lastUsedTime);
+		)");
+
+		std::vector<std::pair<int64_t, std::string>> cookies;
+		auto selectCookies = database->prepare("SELECT id, cookieHash FROM accountCookies");
+		while(selectCookies->execute())
+		{
+			std::pair<int64_t, std::string> entry;
+			selectCookies->getColumns(entry.first, entry.second);
+			cookies.push_back(entry);
+		}
+		selectCookies.reset();
+
+		auto updateCookie = database->prepare("UPDATE accountCookies SET cookieHash = ? WHERE id = ?");
+		for(const auto & cookie : cookies)
+			updateCookie->executeOnce(LobbyCrypto::sha256Hex(cookie.second), cookie.first);
+		updateCookie.reset();
+
+		database->execute("PRAGMA user_version = 1; COMMIT;");
+	}
+}
+
+void LobbyDatabase::removeExpiredData()
+{
+	static const std::string removeUnusedCookies = R"(
+		DELETE FROM accountCookies
+		WHERE lastUsedTime < datetime('now', '-365 days')
+	)";
+
+	database->prepare(removeUnusedCookies)->execute();
+}
 
 void LobbyDatabase::clearOldData()
 {
@@ -49,7 +98,21 @@ void LobbyDatabase::prepareStatements()
 	)");
 
 	insertAccessCookieStatement = database->prepare(R"(
-		INSERT INTO accountCookies(accountID, cookieUUID) VALUES(?,?);
+		INSERT INTO accountCookies(accountID, cookieHash, lastUsedTime) VALUES(?, ?, CURRENT_TIMESTAMP);
+	)");
+
+	// one per device, devices that were not used for longest time are dropped first
+	deleteExcessAccessCookiesStatement = database->prepare(R"(
+		DELETE FROM accountCookies
+		WHERE accountID = ? AND id NOT IN (
+			SELECT id FROM accountCookies WHERE accountID = ? ORDER BY lastUsedTime DESC, id DESC LIMIT 20
+		)
+	)");
+
+	updateAccessCookieUseTimeStatement = database->prepare(R"(
+		UPDATE accountCookies
+		SET lastUsedTime = CURRENT_TIMESTAMP
+		WHERE accountID = ? AND cookieHash = ?
 	)");
 
 	insertGameRoomStatement = database->prepare(R"(
@@ -261,7 +324,7 @@ void LobbyDatabase::prepareStatements()
 	isAccountCookieValidStatement = database->prepare(R"(
 		SELECT COUNT(accountID)
 		FROM accountCookies
-		WHERE accountID = ? AND cookieUUID = ?
+		WHERE accountID = ? AND cookieHash = ? AND lastUsedTime >= datetime('now', '-365 days')
 	)");
 
 	isPlayerInGameRoomStatement = database->prepare(R"(
@@ -301,6 +364,7 @@ LobbyDatabase::LobbyDatabase(const boost::filesystem::path & databasePath)
 
 	database = SQLiteInstance::open(databasePath, true);
 	database->setBusyTimeout(sqliteBusyTimeout);
+	upgradeSchema();
 	clearOldData();
 	prepareStatements();
 }
@@ -428,7 +492,8 @@ void LobbyDatabase::insertAccount(const std::string & accountID, const std::stri
 void LobbyDatabase::insertAccessCookie(const std::string & accountID, const std::string & accessCookieUUID)
 {
 	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
-	insertAccessCookieStatement->executeOnce(accountID, accessCookieUUID);
+	insertAccessCookieStatement->executeOnce(accountID, LobbyCrypto::sha256Hex(accessCookieUUID));
+	deleteExcessAccessCookiesStatement->executeOnce(accountID, accountID);
 }
 
 void LobbyDatabase::updateAccountLoginTime(const std::string & accountID)
@@ -512,10 +577,14 @@ LobbyCookieStatus LobbyDatabase::getAccountCookieStatus(const std::string & acco
 	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
 	bool result = false;
 
-	isAccountCookieValidStatement->setBinds(accountID, accessCookieUUID);
+	std::string cookieHash = LobbyCrypto::sha256Hex(accessCookieUUID);
+	isAccountCookieValidStatement->setBinds(accountID, cookieHash);
 	if(isAccountCookieValidStatement->execute())
 		isAccountCookieValidStatement->getColumns(result);
 	isAccountCookieValidStatement->reset();
+
+	if(result)
+		updateAccessCookieUseTimeStatement->executeOnce(accountID, cookieHash);
 
 	return result ? LobbyCookieStatus::VALID : LobbyCookieStatus::INVALID;
 }

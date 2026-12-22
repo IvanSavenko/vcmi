@@ -193,6 +193,12 @@ SQLiteStatementPtr SQLiteInstance::prepare(const std::string & sql_text)
 	handleSQLiteError(m_connection);
 }
 
+void SQLiteInstance::execute(const std::string & statements)
+{
+	int result = sqlite3_exec(m_connection, statements.c_str(), nullptr, nullptr, nullptr);
+	checkSQLiteError(m_connection, result);
+}
+
 void SQLiteInstance::setBusyTimeout(int milliseconds)
 {
 	sqlite3_busy_timeout(m_connection, milliseconds);

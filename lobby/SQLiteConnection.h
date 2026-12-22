@@ -117,6 +117,8 @@ public:
 	~SQLiteInstance();
 
 	SQLiteStatementPtr prepare(const std::string & statement);
+	/// Executes one or more statements that return no data
+	void execute(const std::string & statements);
 	void setBusyTimeout(int milliseconds);
 	void printMemoryStats() const;
 

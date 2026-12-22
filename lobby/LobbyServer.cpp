@@ -893,5 +893,6 @@ void LobbyServer::onTimer()
 {
 	static constexpr auto statisticsDumpInterval = std::chrono::milliseconds(24*60*60*1000);
 	database->printPerformanceStatistics();
+	database->removeExpiredData();
 	networkHandler->createTimer(*this, statisticsDumpInterval);
 }

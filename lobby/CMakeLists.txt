@@ -2,6 +2,7 @@ set(lobby_SRCS
 		StdInc.cpp
 
 		EntryPoint.cpp
+		LobbyCrypto.cpp
 		LobbyDatabase.cpp
 		LobbyDefines.cpp
 		LobbyHttpApi.cpp
@@ -12,6 +13,7 @@ set(lobby_SRCS
 set(lobby_HEADERS
 		StdInc.h
 
+		LobbyCrypto.h
 		LobbyDatabase.h
 		LobbyDefines.h
 		LobbyHttpApi.h
