@@ -17,6 +17,7 @@
 #include "../lib/filesystem/CFilesystemLoader.h"
 #include "../lib/filesystem/Filesystem.h"
 #include "../lib/VCMIDirs.h"
+#include "../lib/json/JsonNode.h"
 
 static const int LISTENING_PORT = 3031;
 static const int ENCRYPTED_LISTENING_PORT = 3034; // localhost-only, for connections from TLS reverse proxy
@@ -38,6 +39,17 @@ int main(int argc, const char * argv[])
 	logGlobal->info("Opening database %s", databasePath.string());
 
 	LobbyServer server(databasePath);
+
+	// contains secrets of sign-in providers, so it is kept outside of repository
+	auto authConfigPath = VCMIDirs::get().userConfigPath() / "lobbyAuth.json";
+	if (boost::filesystem::exists(authConfigPath))
+	{
+		std::ifstream file(authConfigPath.string(), std::ios::binary);
+		std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		server.loadAuthConfig(JsonNode(content.data(), content.size(), authConfigPath.string()));
+	}
+	else
+		logGlobal->info("%s not found, sign-in with accounts of external services is disabled", authConfigPath.string());
 	logGlobal->info("Starting server on ports %d and %d", LISTENING_PORT, ENCRYPTED_LISTENING_PORT);
 
 	try
@@ -51,7 +63,7 @@ int main(int argc, const char * argv[])
 	}
 
 	// Start HTTP API Server
-	LobbyHttpApi lobbyApi(*server.getDatabase());
+	LobbyHttpApi lobbyApi(server);
 	auto httpServer = server.getNetworkHandler().createServerHTTP(lobbyApi);
 	try
 	{

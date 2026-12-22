@@ -21,6 +21,16 @@
 		{
 			"type" : "string",
 			"description" : "Private access cookie of account that client must remember for future login attempts"
+		},
+		"displayName" :
+		{
+			"type" : "string",
+			"description" : "Account display name"
+		},
+		"provider" :
+		{
+			"type" : "string",
+			"description" : "External service that account is linked to, empty for guest accounts"
 		}
 	}
 }

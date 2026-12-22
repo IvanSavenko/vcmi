@@ -49,6 +49,24 @@ void LobbyDatabase::upgradeSchema()
 
 		database->execute("PRAGMA user_version = 1; COMMIT;");
 	}
+
+	if(version < 2)
+	{
+		logGlobal->info("Upgrading database schema to version 2: identities of accounts in external services");
+		database->execute(R"(
+			BEGIN;
+			CREATE TABLE accountIdentities (
+				provider TEXT NOT NULL,
+				externalID TEXT NOT NULL,
+				accountID TEXT NOT NULL,
+				creationTime TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+				PRIMARY KEY (provider, externalID)
+			);
+			CREATE INDEX idx_accountIdentities_accountID ON accountIdentities(accountID);
+			PRAGMA user_version = 2;
+			COMMIT;
+		)");
+	}
 }
 
 void LobbyDatabase::removeExpiredData()
@@ -107,6 +125,22 @@ void LobbyDatabase::prepareStatements()
 		WHERE accountID = ? AND id NOT IN (
 			SELECT id FROM accountCookies WHERE accountID = ? ORDER BY lastUsedTime DESC, id DESC LIMIT 20
 		)
+	)");
+
+	insertIdentityStatement = database->prepare(R"(
+		INSERT INTO accountIdentities(provider, externalID, accountID) VALUES(?, ?, ?);
+	)");
+
+	deleteAccountCookiesStatement = database->prepare(R"(
+		DELETE FROM accountCookies WHERE accountID = ?
+	)");
+
+	getIdentityAccountStatement = database->prepare(R"(
+		SELECT accountID FROM accountIdentities WHERE provider = ? AND externalID = ?
+	)");
+
+	getAccountProviderStatement = database->prepare(R"(
+		SELECT provider FROM accountIdentities WHERE accountID = ? ORDER BY creationTime LIMIT 1
 	)");
 
 	updateAccessCookieUseTimeStatement = database->prepare(R"(
@@ -494,6 +528,44 @@ void LobbyDatabase::insertAccessCookie(const std::string & accountID, const std:
 	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
 	insertAccessCookieStatement->executeOnce(accountID, LobbyCrypto::sha256Hex(accessCookieUUID));
 	deleteExcessAccessCookiesStatement->executeOnce(accountID, accountID);
+}
+
+void LobbyDatabase::insertIdentity(const std::string & provider, const std::string & externalID, const std::string & accountID)
+{
+	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
+	insertIdentityStatement->executeOnce(provider, externalID, accountID);
+}
+
+void LobbyDatabase::deleteAccountCookies(const std::string & accountID)
+{
+	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
+	deleteAccountCookiesStatement->executeOnce(accountID);
+}
+
+std::string LobbyDatabase::getIdentityAccount(const std::string & provider, const std::string & externalID)
+{
+	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
+	std::string result;
+
+	getIdentityAccountStatement->setBinds(provider, externalID);
+	if(getIdentityAccountStatement->execute())
+		getIdentityAccountStatement->getColumns(result);
+	getIdentityAccountStatement->reset();
+
+	return result;
+}
+
+std::string LobbyDatabase::getAccountProvider(const std::string & accountID)
+{
+	TimeGuard timeGuard(this->timeTracker, __FUNCTION__);
+	std::string result;
+
+	getAccountProviderStatement->setBinds(accountID);
+	if(getAccountProviderStatement->execute())
+		getAccountProviderStatement->getColumns(result);
+	getAccountProviderStatement->reset();
+
+	return result;
 }
 
 void LobbyDatabase::updateAccountLoginTime(const std::string & accountID)

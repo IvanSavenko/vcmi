@@ -14,6 +14,7 @@
 #include "../lib/network/NetworkInterface.h"
 
 class LobbyDatabase;
+class LobbyServer;
 
 /// Concrete implementation of the VCMI lobby REST API.
 /// Fetches data from LobbyDatabase, applies caching, and serializes to JSON.
@@ -22,7 +23,7 @@ class LobbyHttpApi final : public IHttpRequestListener
 public:
 	static constexpr int CACHE_TTL_SECONDS = 30;
 
-	explicit LobbyHttpApi(LobbyDatabase & database);
+	explicit LobbyHttpApi(LobbyServer & server);
 
 	HttpResponse onHttpRequest(const HttpRequest & request) override;
 
@@ -42,6 +43,7 @@ private:
 	std::string formatTimestamp(std::chrono::system_clock::time_point timePoint);
 	std::string serializeRooms(const std::vector<LobbyGameRoom> & rooms, int hours, int limit);
 
+	LobbyServer & server;
 	LobbyDatabase & database;
 	std::chrono::system_clock::time_point startTime;
 

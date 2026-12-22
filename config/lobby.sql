@@ -43,6 +43,13 @@ CREATE TABLE accountCookies (
 			creationTime TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
 			lastUsedTime TIMESTAMP NOT NULL DEFAULT 0
 		);
+CREATE TABLE accountIdentities (
+			provider TEXT NOT NULL,
+			externalID TEXT NOT NULL,
+			accountID TEXT NOT NULL,
+			creationTime TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+			PRIMARY KEY (provider, externalID)
+		);
 CREATE TABLE gameRoomInvites (
 			id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
 			roomID TEXT,
@@ -69,8 +76,10 @@ CREATE INDEX idx_gameRoomPlayers_roomID    ON gameRoomPlayers(roomID);
 CREATE INDEX idx_accountCookies_accountID  ON accountCookies(accountID);
 CREATE INDEX idx_accountCookies_lastUsedTime ON accountCookies(lastUsedTime);
 
+CREATE INDEX idx_accountIdentities_accountID ON accountIdentities(accountID);
+
 CREATE INDEX idx_gameRoomInvites_accountID ON gameRoomInvites(accountID);
 CREATE INDEX idx_gameRoomInvites_roomID    ON gameRoomInvites(roomID);
 
 -- schema changes after this version are applied by lobby itself on start, see LobbyDatabase::upgradeSchema
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;

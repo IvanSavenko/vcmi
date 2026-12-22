@@ -10,13 +10,15 @@
 #include "StdInc.h"
 #include "LobbyHttpApi.h"
 #include "LobbyDatabase.h"
+#include "LobbyServer.h"
 #include "EmbeddedWebAssets.h"
 
 #include "../lib/json/JsonNode.h"
 #include "../lib/logging/CLogger.h"
 
-LobbyHttpApi::LobbyHttpApi(LobbyDatabase & database)
-	: database(database)
+LobbyHttpApi::LobbyHttpApi(LobbyServer & server)
+	: server(server)
+	, database(*server.getDatabase())
 	, startTime(std::chrono::system_clock::now())
 {
 }
@@ -202,6 +204,9 @@ HttpResponse LobbyHttpApi::onHttpRequest(const HttpRequest & request)
 
 	if (request.path == "/api/v1/rooms")
 		return handleRoomsV1(request);
+
+	if (boost::starts_with(request.path, "/auth/"))
+		return server.onAuthHttpRequest(request);
 
 	if (request.path == "/api/docs" || request.path == "/")
 		return {200, EmbeddedFiles::SWAGGER_CONTENT, "text/html"};

@@ -38,7 +38,7 @@ foreach(INPUT_FILE ${INPUT_FILES_LIST})
     string(REPLACE "-" "_" VAR_NAME "${VAR_NAME}")
 
     # Add to header content
-    set(HEADER_CONTENT "${HEADER_CONTENT}\tconst char* ${VAR_NAME}_CONTENT = \"${FILE_CONTENT}\";\n\n")
+    set(HEADER_CONTENT "${HEADER_CONTENT}\tinline const char* ${VAR_NAME}_CONTENT = \"${FILE_CONTENT}\";\n\n")
     
     message(STATUS "Embedded ${INPUT_FILE} as ${VAR_NAME}_CONTENT")
 endforeach()

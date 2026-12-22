@@ -1,0 +1,21 @@
+{
+	"type" : "object",
+	"$schema" : "http://json-schema.org/draft-06/schema",
+	"title" : "Lobby protocol: authStarted",
+	"description" : "Sent by server once sign-in has started. Client should open https://<lobby web host>/auth/start?state=<state> in browser and wait for accountCreated, authNameRequired or operationFailed",
+	"required" : [ "type", "state" ],
+	"additionalProperties" : false,
+
+	"properties" : {
+		"type" :
+		{
+			"type" : "string",
+			"const" : "authStarted"
+		},
+		"state" :
+		{
+			"type" : "string",
+			"description" : "Random identifier of this sign-in, consists of lowercase hex digits"
+		}
+	}
+}

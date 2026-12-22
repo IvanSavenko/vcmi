@@ -12,8 +12,11 @@
 #include "../lib/json/JsonValidator.h"
 #include "../lib/network/NetworkInterface.h"
 #include "LobbyDefines.h"
+#include "LobbyAuthProviders.h"
 
 class JsonNode;
+struct HttpRequest;
+struct HttpResponse;
 
 class LobbyDatabase;
 
@@ -59,6 +62,30 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 	/// connections from encryptedNetworkServer
 	std::set<NetworkConnectionPtr> encryptedConnections;
 
+	/// sign-in via external provider that was started by client and is not finished yet
+	struct PendingAuth
+	{
+		NetworkConnectionWeakPtr connection;
+		std::string provider;
+		std::string linkAccountID; ///< guest account that will be linked to identity, if any
+		std::chrono::steady_clock::time_point expiration;
+		bool granted = false; ///< user confirmed in browser that this sign-in was requested by them
+		std::optional<LobbyAuthIdentity> identity; ///< confirmed identity that still needs display name for new account
+	};
+
+	/// Key: random state that identifies sign-in in browser and in provider
+	std::map<std::string, PendingAuth> pendingAuths;
+	std::map<std::string, std::unique_ptr<ILobbyAuthProvider>> authProviders;
+	/// URL under which HTTP server of the lobby is reachable from the internet
+	std::string publicUrl;
+
+	void dropExpiredAuths();
+	std::string checkNewAccountName(const std::string & displayName) const;
+	std::string completeAuth(const std::string & provider, const LobbyAuthIdentity & identity);
+	void createAccountForIdentity(const NetworkConnectionPtr & connection, const PendingAuth & pending, const std::string & displayName);
+	void issueAccessCookie(const NetworkConnectionPtr & connection, const std::string & accountID);
+	HttpResponse authPage(const std::string & title, const std::string & message) const;
+
 	/// Validates received and sent messages against lobby protocol schemas
 	JsonValidator validator;
 
@@ -90,6 +117,8 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 
 	void sendChatMessage(const NetworkConnectionPtr & target, const std::string & channelType, const std::string & channelName, const std::string & accountID, const std::string & displayName, const std::string & messageText);
 	void sendAccountCreated(const NetworkConnectionPtr & target, const std::string & accountID, const std::string & accountCookie);
+	void sendAuthStarted(const NetworkConnectionPtr & target, const std::string & state);
+	void sendAuthNameRequired(const NetworkConnectionPtr & target, const std::string & suggestedName, const std::string & reason);
 	void sendOperationFailed(const NetworkConnectionPtr & target, const std::string & reason);
 	void sendServerLoginSuccess(const NetworkConnectionPtr & target, const std::string & accountCookie);
 	void sendClientLoginSuccess(const NetworkConnectionPtr & target, const std::string & accountCookie, const std::string & displayName);
@@ -102,6 +131,8 @@ class LobbyServer final : public INetworkServerListener, INetworkTimerListener
 	void sendMatchesHistory(const NetworkConnectionPtr & target);
 
 	void receiveClientRegister(const NetworkConnectionPtr & connection, const JsonNode & json);
+	void receiveClientAuthStart(const NetworkConnectionPtr & connection, const JsonNode & json);
+	void receiveClientAuthChooseName(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveClientLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveServerLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
 	void receiveClientProxyLogin(const NetworkConnectionPtr & connection, const JsonNode & json);
@@ -123,6 +154,11 @@ public:
 	/// port: plaintext connections from clients, encryptedPort: localhost-only connections from TLS reverse proxy
 	void start(uint16_t port, uint16_t encryptedPort);
 	void run();
+
+	/// config: "publicUrl" of HTTP server and "providers" - map of provider ID to its configuration
+	void loadAuthConfig(const JsonNode & config);
+	/// Handles /auth/ pages, visited by browser during sign-in
+	HttpResponse onAuthHttpRequest(const HttpRequest & request);
 
 	LobbyDatabase * getDatabase() const;
 	INetworkHandler & getNetworkHandler();

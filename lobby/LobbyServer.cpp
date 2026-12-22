@@ -92,6 +92,8 @@ void LobbyServer::sendAccountCreated(const NetworkConnectionPtr & target, const 
 	reply["type"].String() = "accountCreated";
 	reply["accountID"].String() = accountID;
 	reply["accountCookie"].String() = accountCookie;
+	reply["displayName"].String() = database->getAccountDisplayName(accountID);
+	reply["provider"].String() = database->getAccountProvider(accountID);
 	sendMessage(target, reply);
 }
 
@@ -117,6 +119,7 @@ void LobbyServer::sendClientLoginSuccess(const NetworkConnectionPtr & target, co
 	JsonNode reply;
 	reply["type"].String() = "clientLoginSuccess";
 	reply["accountCookie"].String() = accountCookie;
+	reply["provider"].String() = database->getAccountProvider(activeAccounts.at(target));
 	reply["displayName"].String() = displayName;
 	sendMessage(target, reply);
 }
@@ -328,6 +331,7 @@ void LobbyServer::onDisconnected(const NetworkConnectionPtr & connection, const 
 		activeGameRooms.erase(connection);
 	}
 
+	vstd::erase_if(pendingAuths, [&connection](const auto & entry) { return entry.second.connection.lock() == connection; });
 	vstd::erase_if(awaitingProxies, [&connection](const AwaitingProxyState & p) { return p.roomConnection.lock() == connection || p.accountConnection.lock() == connection; });
 
 	if(activeProxies.count(connection))
@@ -453,6 +457,12 @@ void LobbyServer::onPacketReceived(const NetworkConnectionPtr & connection, cons
 
 	if(messageType == "clientRegister")
 		return receiveClientRegister(connection, json);
+
+	if(messageType == "clientAuthStart")
+		return receiveClientAuthStart(connection, json);
+
+	if(messageType == "clientAuthChooseName")
+		return receiveClientAuthChooseName(connection, json);
 
 	if(messageType == "serverLogin")
 		return receiveServerLogin(connection, json);

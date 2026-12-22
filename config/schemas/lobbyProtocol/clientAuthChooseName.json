@@ -1,0 +1,21 @@
+{
+	"type" : "object",
+	"$schema" : "http://json-schema.org/draft-06/schema",
+	"title" : "Lobby protocol: clientAuthChooseName",
+	"description" : "Sent by client in reply to authNameRequired",
+	"required" : [ "type", "displayName" ],
+	"additionalProperties" : false,
+
+	"properties" : {
+		"type" :
+		{
+			"type" : "string",
+			"const" : "clientAuthChooseName"
+		},
+		"displayName" :
+		{
+			"type" : "string",
+			"description" : "Desired name of new account"
+		}
+	}
+}

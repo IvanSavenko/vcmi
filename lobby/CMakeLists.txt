@@ -2,17 +2,20 @@ set(lobby_SRCS
 		StdInc.cpp
 
 		EntryPoint.cpp
+		LobbyAuthProviders.cpp
 		LobbyCrypto.cpp
 		LobbyDatabase.cpp
 		LobbyDefines.cpp
 		LobbyHttpApi.cpp
 		LobbyServer.cpp
+		LobbyServerAuth.cpp
 		SQLiteConnection.cpp
 )
 
 set(lobby_HEADERS
 		StdInc.h
 
+		LobbyAuthProviders.h
 		LobbyCrypto.h
 		LobbyDatabase.h
 		LobbyDefines.h
@@ -24,6 +27,8 @@ set(lobby_HEADERS
 
 # Generate header file from web assets
 set(WEB_ASSETS
+	"${CMAKE_CURRENT_SOURCE_DIR}/web/authResult.html"
+	"${CMAKE_CURRENT_SOURCE_DIR}/web/authStart.html"
 	"${CMAKE_CURRENT_SOURCE_DIR}/web/openapi.yaml"
 	"${CMAKE_CURRENT_SOURCE_DIR}/web/swagger.html"
 )

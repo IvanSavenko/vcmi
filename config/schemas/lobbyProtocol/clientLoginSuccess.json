@@ -21,6 +21,11 @@
 		{
 			"type" : "string",
 			"description" : "Account display name - how client should display this account"
+		},
+		"provider" :
+		{
+			"type" : "string",
+			"description" : "External service that account is linked to, empty for guest accounts"
 		}
 	}
 }

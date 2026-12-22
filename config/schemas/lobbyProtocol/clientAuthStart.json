@@ -1,0 +1,41 @@
+{
+	"type" : "object",
+	"$schema" : "http://json-schema.org/draft-06/schema",
+	"title" : "Lobby protocol: clientAuthStart",
+	"description" : "Sent by client to start sign-in via external service, such as forum. Requires encrypted connection",
+	"required" : [ "type", "provider", "language", "version" ],
+	"additionalProperties" : false,
+
+	"properties" : {
+		"type" :
+		{
+			"type" : "string",
+			"const" : "clientAuthStart"
+		},
+		"provider" :
+		{
+			"type" : "string",
+			"description" : "Service to sign in with, e.g. 'forum'"
+		},
+		"language" :
+		{
+			"type" : "string",
+			"description" : "Language of client, see Languages.h for full list"
+		},
+		"version" :
+		{
+			"type" : "string",
+			"description" : "Version of client, e.g. 1.8.0"
+		},
+		"linkAccountID" :
+		{
+			"type" : "string",
+			"description" : "Optional, guest account that should be linked to signed in identity"
+		},
+		"linkAccountCookie" :
+		{
+			"type" : "string",
+			"description" : "Access cookie of account from linkAccountID"
+		}
+	}
+}

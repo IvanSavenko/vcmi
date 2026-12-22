@@ -28,6 +28,10 @@ class LobbyDatabase
 	SQLiteStatementPtr insertAccessCookieStatement;
 	SQLiteStatementPtr deleteExcessAccessCookiesStatement;
 	SQLiteStatementPtr updateAccessCookieUseTimeStatement;
+	SQLiteStatementPtr insertIdentityStatement;
+	SQLiteStatementPtr deleteAccountCookiesStatement;
+	SQLiteStatementPtr getIdentityAccountStatement;
+	SQLiteStatementPtr getAccountProviderStatement;
 	SQLiteStatementPtr insertGameRoomStatement;
 	SQLiteStatementPtr insertGameRoomModStatement;
 	SQLiteStatementPtr insertGameRoomPlayersStatement;
@@ -95,6 +99,8 @@ public:
 	void insertGameRoomMod(const std::string & roomID, const std::string & modID, const std::string & modName, const std::string & modVersion);
 	void insertAccount(const std::string & accountID, const std::string & displayName);
 	void insertAccessCookie(const std::string & accountID, const std::string & accessCookieUUID);
+	void insertIdentity(const std::string & provider, const std::string & externalID, const std::string & accountID);
+	void deleteAccountCookies(const std::string & accountID);
 	void insertChatMessage(const std::string & sender, const std::string & channelType, const std::string & roomID, const std::string & messageText);
 
 	void updateAccountLoginTime(const std::string & accountID);
@@ -112,6 +118,10 @@ public:
 	std::string getIdleGameRoom(const std::string & hostAccountID);
 	std::string getAccountGameRoom(const std::string & accountID);
 	std::string getAccountDisplayName(const std::string & accountID);
+	/// Returns account linked to identity in external provider, or empty string
+	std::string getIdentityAccount(const std::string & provider, const std::string & externalID);
+	/// Returns external provider that account is linked to, or empty string for guest accounts
+	std::string getAccountProvider(const std::string & accountID);
 	/// Batch account activity counts: total registered, plus active in last 1h/24h/1w/1m/1y
 	struct ActiveAccountsCounts { int h1, h24, h168, h720, h8760; };
 	ActiveAccountsCounts getActiveAccountsCounts();

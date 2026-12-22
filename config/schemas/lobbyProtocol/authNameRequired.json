@@ -1,0 +1,26 @@
+{
+	"type" : "object",
+	"$schema" : "http://json-schema.org/draft-06/schema",
+	"title" : "Lobby protocol: authNameRequired",
+	"description" : "Sent by server when name of identity from external service can not be used as name of new lobby account. Client should reply with clientAuthChooseName",
+	"required" : [ "type", "suggestedName", "reason" ],
+	"additionalProperties" : false,
+
+	"properties" : {
+		"type" :
+		{
+			"type" : "string",
+			"const" : "authNameRequired"
+		},
+		"suggestedName" :
+		{
+			"type" : "string",
+			"description" : "Name that user may want to use, possibly invalid"
+		},
+		"reason" :
+		{
+			"type" : "string",
+			"description" : "Human-readable reason why name could not be used"
+		}
+	}
+}
