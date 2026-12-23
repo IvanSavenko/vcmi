@@ -35,5 +35,7 @@ public:
 
 private:
 	std::map<std::string, std::shared_ptr<CRmgTemplate>> templates;
+	/// Templates that failed to load, kept alive until identifiers are resolved since pending requests write into them
+	std::vector<std::shared_ptr<CRmgTemplate>> failedTemplates;
 };
 
