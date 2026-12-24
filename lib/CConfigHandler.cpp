@@ -20,6 +20,29 @@ SettingsStorage settings;
 SettingsStorage persistentStorage;
 SettingsStorage keyBindingsConfig;
 
+/// Versions up to 1.8.0 saved complete key list, so their defaults that were changed since then would hide the new ones
+static void dropRetiredKeyBindingDefaults(JsonNode & userConfig)
+{
+	const auto dropIfEqual = [&userConfig](const std::string & group, const std::string & key, const JsonNode & oldDefault)
+	{
+		// non-const operator[] would add null entries, which erase defaults on merge
+		auto groupNode = userConfig.Struct().find(group);
+		if(groupNode != userConfig.Struct().end() && groupNode->second.isStruct() && std::as_const(groupNode->second)[key] == oldDefault)
+			groupNode->second.Struct().erase(key);
+	};
+
+	const auto parse = [](const std::string & text)
+	{
+		return JsonNode(text.data(), text.size(), "retired key binding");
+	};
+
+	dropIfEqual("keyboard", "adventureReplayTurn", parse("[]"));
+	dropIfEqual("keyboard", "adventureExitWorldView", parse(R"([ "Escape", "Return", "Keypad Enter" ])"));
+	dropIfEqual("keyboard", "globalOptions", parse(R"([ "O", "Escape" ])"));
+	dropIfEqual("joystickButtons", "adventureExitWorldView", parse(R"([ "a", "b" ])"));
+	dropIfEqual("joystickButtons", "battleAutocombatEnd", JsonNode("back"));
+}
+
 template<typename Accessor>
 SettingsStorage::NodeAccessor<Accessor>::NodeAccessor(SettingsStorage & _parent, std::vector<std::string> _path):
 	parent(_parent),
@@ -71,12 +94,23 @@ void SettingsStorage::init(const std::string & dataFilename, const std::string &
 	auto * userConfigs = CResourceHandler::get("config");
 
 	// default values shipped with the game, if any
-	config = JsonUtils::assembleFromFiles(confName.getOriginalName());
+	defaults = JsonUtils::assembleFromFiles(confName.getOriginalName());
+	config = defaults;
 
 	if (userConfigs->existsResource(confName))
 	{
-		JsonNode userConfig(confName, *userConfigs);
+		const JsonNode storedConfig(confName, *userConfigs);
+		JsonNode userConfig = storedConfig;
+
+		// only files of older versions contain copies of defaults, in newer files the same value is a choice of the player
+		if(dataFilename == "config/keyBindingsConfig.json" && JsonUtils::difference(userConfig, defaults) != userConfig)
+			dropRetiredKeyBindingDefaults(userConfig);
+
 		JsonUtils::merge(config, userConfig);
+
+		// older versions saved copies of defaults, which would hide any later change of these defaults
+		if(schemaName.empty() && storedConfig != getSavedConfig())
+			invalidateNode(std::vector<std::string>());
 	}
 	else
 	{
@@ -100,13 +134,22 @@ void SettingsStorage::invalidateNode(const std::vector<std::string> &changedPath
 	for(SettingsListener * listener : listeners)
 		listener->nodeInvalidated(changedPath);
 
+	std::fstream file(CResourceHandler::get("config")->getResourceName(JsonPath::builtin(dataFilename))->c_str(), std::ofstream::out | std::ofstream::trunc);
+	file << getSavedConfig().toString();
+}
+
+JsonNode SettingsStorage::getSavedConfig() const
+{
 	JsonNode savedConf = config;
 	savedConf.Struct().erase("session");
 	if(!schema.isNull())
 		JsonUtils::minimize(savedConf, schema);
+	else
+		savedConf = JsonUtils::difference(savedConf, defaults);
 
-	std::fstream file(CResourceHandler::get("config")->getResourceName(JsonPath::builtin(dataFilename))->c_str(), std::ofstream::out | std::ofstream::trunc);
-	file << savedConf.toString();
+	if(savedConf.isNull())
+		savedConf.Struct();
+	return savedConf;
 }
 
 JsonNode & SettingsStorage::getNode(const std::vector<std::string> & path)
