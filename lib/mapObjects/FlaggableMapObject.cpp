@@ -65,8 +65,9 @@ const FlaggableInstanceConstructor * FlaggableMapObject::getFlaggableHandler() c
 
 void FlaggableMapObject::initBonuses()
 {
+	// bonus of game library may not be shared, every object needs one of its own
 	for (auto const & bonus : getFlaggableHandler()->getProvidedBonuses())
-		addNewBonus(bonus);
+		addNewBonus(std::make_shared<Bonus>(*bonus));
 }
 
 void FlaggableMapObject::serializeJsonOptions(JsonSerializeFormat& handler)
