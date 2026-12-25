@@ -278,14 +278,12 @@ private:
 		for(auto i = data.begin(); i != data.end(); i++)
 			save(*i);
 	}
-	template<typename T, typename U>
-	void save(const std::unordered_set<T, U> & data)
-	{
-		uint32_t length = data.size();
-		*this & length;
-		for(auto i = data.begin(); i != data.end(); i++)
-			save(*i);
-	}
+	// iteration order depends on standard library and insertion history, so the same state would serialize
+	// differently on server and clients, or on different platforms - use ordered containers instead
+	template<typename T, typename... R>
+	void save(const std::unordered_set<T, R...> & data) = delete;
+	template<typename K, typename V, typename... R>
+	void save(const std::unordered_map<K, V, R...> & data) = delete;
 
 	void save(const std::string & data)
 	{
@@ -319,16 +317,6 @@ private:
 	{
 		save(data.first);
 		save(data.second);
-	}
-	template<typename T1, typename T2>
-	void save(const std::unordered_map<T1, T2> & data)
-	{
-		*this & static_cast<uint32_t>(data.size());
-		for(auto i = data.begin(); i != data.end(); i++)
-		{
-			save(i->first);
-			save(i->second);
-		}
 	}
 	template<typename T1, typename T2>
 	void save(const std::map<T1, T2> & data)

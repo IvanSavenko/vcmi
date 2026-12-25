@@ -347,37 +347,12 @@ private:
 			data.insert(ins);
 		}
 	}
-	template <typename T, typename U>
-	void load(std::unordered_set<T, U> &data)
-	{
-		uint32_t length = readAndCheckLength();
-		data.clear();
-		T ins;
-		for(uint32_t i = 0; i < length; i++)
-		{
-			load(ins);
-			data.insert(ins);
-		}
-	}
 
 	template<typename T1, typename T2>
 	void load(std::pair<T1, T2> & data)
 	{
 		load(data.first);
 		load(data.second);
-	}
-
-	template<typename T1, typename T2>
-	void load(std::unordered_map<T1, T2> & data)
-	{
-		uint32_t length = readAndCheckLength();
-		data.clear();
-		T1 key;
-		for(uint32_t i = 0; i < length; i++)
-		{
-			load(key);
-			load(data[key]);
-		}
 	}
 
 	template<typename T1, typename T2>

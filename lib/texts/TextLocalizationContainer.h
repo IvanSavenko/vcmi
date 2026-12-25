@@ -50,7 +50,7 @@ protected:
 	};
 
 	/// map identifier -> localization
-	std::unordered_map<std::string, StringState> stringsLocalizations;
+	std::map<std::string, StringState> stringsLocalizations;
 
 	/// add selected string to internal storage as high-priority strings
 	void registerStringOverride(const std::string & modContext, const TextIdentifier & UID, const std::string & localized, const std::string & language);
