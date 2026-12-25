@@ -185,6 +185,8 @@ public:
 	bool isNeutral() const override;
 	bool isMagical() const override;
 	bool isPersistent() const override;
+	/// Whether repeated casts at this mastery level stack their effects instead of refreshing them
+	bool hasCumulativeEffects(int32_t level) const;
 
 	bool isDamage() const override;
 	bool isOffensive() const override;

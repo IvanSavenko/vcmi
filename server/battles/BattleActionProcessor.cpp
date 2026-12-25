@@ -959,6 +959,10 @@ void BattleActionProcessor::attackCasting(const CBattleInfoCallback & battle, bo
 			if(!m->canBeCastAt(target))
 				continue;
 
+			// H3: unit already under the spell is not affected again, unless the spell effects stack
+			if(!spell->hasCumulativeEffects(spellLevel) && defender->hasBonus(Selector::source(BonusSource::SPELL_EFFECT, BonusSourceID(spellID))))
+				continue;
+
 			//check if spell should be cast (probability handling)
 			if (!gameHandler->randomizer->rollCombatAbility(ownerArmy, chance))
 				continue;

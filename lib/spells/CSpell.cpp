@@ -204,6 +204,18 @@ bool CSpell::isMagical() const
 	return !nonMagical;
 }
 
+bool CSpell::hasCumulativeEffects(int32_t level) const
+{
+	const LevelInfo & levelInfo = getLevelInfo(level);
+	if(!levelInfo.cumulativeEffects.Struct().empty())
+		return true;
+
+	for(const auto & effect : levelInfo.battleEffects.Struct())
+		if(effect.second["cumulative"].Bool())
+			return true;
+	return false;
+}
+
 bool CSpell::isPositive() const
 {
 	return positive;

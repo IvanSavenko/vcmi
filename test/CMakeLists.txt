@@ -163,6 +163,7 @@ set(test_SRCS
 		server/battles/FireShieldTest.cpp
 		server/battles/HotaAbilitiesTest.cpp
 		server/battles/HypnotizeTest.cpp
+		server/battles/SpellAfterAttackTest.cpp
 		server/battles/UnitLimitTest.cpp
 		server/battles/LifeDrainTest.cpp
 		server/battles/WarMachineResurrectionTest.cpp
