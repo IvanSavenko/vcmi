@@ -171,10 +171,7 @@ TEST_F(BindTest, bindOutlivesTheRoundItWasCastIn)
 	EXPECT_EQ(target->getMovementRange(), 0u);
 }
 
-/// Disabled: fails due to https://github.com/vcmi/vcmi/issues/4349 - binding the same unit a second
-/// time only refreshes the effect of the first dendroid instead of recording the second one, so the
-/// victim is released as soon as the first dendroid is gone
-TEST_F(BindTest, DISABLED_twoBindersHoldTargetUntilBothAreGone)
+TEST_F(BindTest, twoBindersHoldTargetUntilBothAreGone)
 {
 	CStack * target = victim(6);
 	CStack * first = binder(7);
@@ -191,8 +188,7 @@ TEST_F(BindTest, DISABLED_twoBindersHoldTargetUntilBothAreGone)
 	EXPECT_FALSE(isBound(target));
 }
 
-/// Disabled: fails due to https://github.com/vcmi/vcmi/issues/4349, see above
-TEST_F(BindTest, DISABLED_rebindingByAnotherDendroidOutlivesTheFirstOne)
+TEST_F(BindTest, rebindingByAnotherDendroidOutlivesTheFirstOne)
 {
 	CStack * target = victim(6);
 	CStack * first = binder(7);
@@ -206,6 +202,18 @@ TEST_F(BindTest, DISABLED_rebindingByAnotherDendroidOutlivesTheFirstOne)
 	ASSERT_TRUE(walk(first, 10));
 
 	EXPECT_TRUE(isBound(target)) << "victim is still held by the second dendroid";
+}
+
+/// Repeated attacks of one dendroid keep a single bond instead of piling up copies of it
+TEST_F(BindTest, repeatedBindBySameDendroidAddsOneBond)
+{
+	CStack * target = victim(6);
+	CStack * dendroidStack = binder(7);
+
+	ASSERT_TRUE(strike(dendroidStack, target));
+	ASSERT_TRUE(strike(dendroidStack, target));
+
+	EXPECT_EQ(target->getBonusesOfType(BonusType::BIND_EFFECT)->size(), 1u);
 }
 
 TEST_F(BindTest, oneBinderHoldsSeveralTargets)
