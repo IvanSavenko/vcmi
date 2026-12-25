@@ -79,6 +79,9 @@ function Script:apply(mechanics, server, target)
 			break
 		end
 
+		-- corpse is removed first, so the demons take its place under the unit limit of the side
+		server:removeUnit(battle, targetStack)
+
 		server:addUnit(
 			battle,
 			{
@@ -89,8 +92,6 @@ function Script:apply(mechanics, server, target)
 				summoned = not self.permanent
 			}
 		)
-
-		server:removeUnit(battle, targetStack)
 	end
 end
 

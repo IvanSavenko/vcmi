@@ -367,6 +367,12 @@ void ServerCallbackProxy::addObstacle(ServerCallback & object, const IBattleInfo
 
 const battle::Unit * ServerCallbackProxy::addUnit(ServerCallback & object, const IBattleInfoCallback & battle, const battle::UnitInfo & info)
 {
+	if(!dynamic_cast<const CBattleInfoCallback &>(battle).battleCanAddUnit(info.side))
+	{
+		logMod->error("Script attempted to add unit over the unit limit of its side");
+		return nullptr;
+	}
+
 	battle::UnitInfo unitInfo = info;
 	unitInfo.id = battle.battleNextUnitId();
 

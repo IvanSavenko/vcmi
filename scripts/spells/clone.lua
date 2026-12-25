@@ -13,6 +13,14 @@ function Script:isValidTarget(mechanics, unit)
 	return unit:isValidTarget(false)
 end
 
+function Script:applicableGeneral(mechanics, problem)
+	if not mechanics:getBattle():canAddUnit(mechanics:getCasterSide()) then
+		problem:addCustom({ append = { "vcmi.battleWindow.unitLimitReached" } })
+		return false
+	end
+	return Base.applicableGeneral(self, mechanics, problem)
+end
+
 function Script:apply(mechanics, server, target)
 	local battle = mechanics:getBattle()
 	for _, dest in ipairs(target) do

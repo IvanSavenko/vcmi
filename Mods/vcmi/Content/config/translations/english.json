@@ -439,6 +439,7 @@
 	"vcmi.battleWindow.accurateShot.resultDescription.1": "%d %s was killed with an accurate shot!",
 	"vcmi.battleWindow.accurateShot.resultDescription.2": "%d %s were killed by accurate shots!",
 	"vcmi.battleWindow.damageEstimation.damage": "%d damage",
+	"vcmi.battleWindow.unitLimitReached": "No more units can join this side of the battle.",
 	"vcmi.battleWindow.damageEstimation.damage.1": "%d damage",
 	"vcmi.battleWindow.damageEstimation.kills": "%d will perish",
 	"vcmi.battleWindow.damageEstimation.kills.1": "%d will perish",
