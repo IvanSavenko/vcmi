@@ -12,6 +12,7 @@
 
 #include "BattleInterface.h"
 #include "BattleActionsController.h"
+#include "BattleStacksController.h"
 
 #include "../GameEngine.h"
 #include "events/InputHandler.h"
@@ -23,6 +24,7 @@
 #include "../windows/CSpellWindow.h"
 
 #include "../../lib/CConfigHandler.h"
+#include "../../lib/CStack.h"
 #include "../../lib/GameLibrary.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
 #include "../../lib/json/JsonUtils.h"
@@ -79,12 +81,21 @@ void UnitActionPanel::addButton(const UnitActionButton & button, const BattleAct
 	}
 	else
 	{
+		const CSpell * spell = button.spell.toSpell();
+		const CStack * caster = owner.stacksController->getActiveStack();
+		const int32_t schoolLevel = caster ? caster->getSpellSchoolLevel(spell) : 0;
+
 		MetaString tooltip;
 		tooltip.appendTextID("core.genrltxt.26");
 		tooltip.replaceName(button.spell);
+		if(schoolLevel > 0)
+		{
+			tooltip.appendRawString(" (%s)");
+			tooltip.replaceTextID("core.skilllev", schoolLevel - 1); // Basic, Advanced or Expert
+		}
 
 		std::string hoverText = tooltip.toString(&GAME->translator());
-		std::string description = button.spell.toSpell()->getDescriptionTranslated(0);
+		std::string description = spell->getDescriptionTranslated(schoolLevel);
 
 		toggle = std::make_shared<CToggleButton>(Point(2, 7 + 50 * index), AnimationPath::builtin("battleUnitAction"), CButton::tooltip(hoverText, description), callback);
 		toggle->setOverlay(std::make_shared<CAnimImage>(AnimationPath::builtin("spellint"), button.spell.getNum() + 1));
