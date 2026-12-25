@@ -57,6 +57,26 @@ void BonusList::stackBonuses()
 	}
 }
 
+std::shared_ptr<Bonus> BonusList::getDecisiveLimit() const
+{
+	const auto isLimit = [](const Bonus * b)
+	{
+		return b->valType == BonusValueType::INDEPENDENT_MIN || b->valType == BonusValueType::INDEPENDENT_MAX;
+	};
+
+	BonusList unlimited = *this;
+	unlimited.remove_if(isLimit);
+
+	const int total = totalValue();
+	if(unlimited.size() == size() || unlimited.totalValue() == total)
+		return nullptr;
+
+	for(const auto & b : bonuses)
+		if(isLimit(b.get()) && b->val == total)
+			return b;
+	return nullptr;
+}
+
 int BonusList::totalValue(int baseValue) const
 {
 	if (bonuses.empty())
