@@ -513,6 +513,10 @@ void BattleStacksController::stacksAreAttacked(std::vector<StackAttackedInfo> at
 		if (attackedInfo.indirectAttack)
 			continue;
 
+		// only main target turns to the attacker, others hit by the same attack keep their facing
+		if (attackedInfo.secondary)
+			continue;
+
 		// Another type of indirect attack - dragon breath
 		if (!owner.getBattle()->isMeleeAttackPossible(attackedInfo.attacker, attackedInfo.defender))
 			continue;
