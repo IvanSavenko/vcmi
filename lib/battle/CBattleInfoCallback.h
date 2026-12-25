@@ -197,6 +197,8 @@ public:
 
 	/// find free hex suitable to place new unit. If no initial position was provided, hex located on left size (attacker) or right side (defender) will be selected
 	BattleHex getAvailableHex(const Creature * creature, BattleSide side, BattleHex initialPos = {}) const override;
+	/// Position for a clone of the unit, following placement rules of H3, or invalid hex if there is no room near it
+	BattleHex getCloneHex(const battle::Unit * original) const;
 	/// Whether the unit limit of the side, if any, allows one more unit on it
 	bool battleCanAddUnit(BattleSide side) const;
 protected:

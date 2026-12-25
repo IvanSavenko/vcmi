@@ -1518,6 +1518,58 @@ BattleHex CBattleInfoCallback::getAvailableHex(const Creature * creature, Battle
 	return BattleHex::getClosestTile(side, pos, occupyable);
 }
 
+BattleHex CBattleInfoCallback::getCloneHex(const battle::Unit * original) const
+{
+	// hexes of the original are free for its clone
+	const auto accessibility = getAccessibility(original);
+	const BattleSide side = original->unitSide();
+	const bool facingRight = side == BattleSide::ATTACKER;
+	const bool twoHex = original->doubleWide();
+
+	using EDir = BattleHex::EDir;
+	// clone tends to appear on the side the original is facing
+	const std::array<EDir, 6> directions = facingRight
+		? std::array{EDir::TOP_RIGHT, EDir::RIGHT, EDir::BOTTOM_RIGHT, EDir::BOTTOM_LEFT, EDir::LEFT, EDir::TOP_LEFT}
+		: std::array{EDir::TOP_LEFT, EDir::LEFT, EDir::BOTTOM_LEFT, EDir::BOTTOM_RIGHT, EDir::RIGHT, EDir::TOP_RIGHT};
+	const EDir forward = facingRight ? EDir::RIGHT : EDir::LEFT;
+	const EDir backward = facingRight ? EDir::LEFT : EDir::RIGHT;
+
+	// H3 searches from the tail of a two-hex unit, which is its back hex here, and then from its head
+	std::vector<BattleHex> sources = { twoHex ? original->occupiedHex() : original->getPosition() };
+	if(twoHex)
+		sources.push_back(original->getPosition());
+
+	constexpr int maxDistance = 10;
+	for(int distance = 1; distance <= maxDistance; ++distance)
+	{
+		for(size_t sourceIndex = 0; sourceIndex < sources.size(); ++sourceIndex)
+		{
+			for(EDir direction : directions)
+			{
+				// H3 skips horizontal neighbours of the tail on the first ring
+				if(distance == 1 && sourceIndex == 0 && (direction == EDir::LEFT || direction == EDir::RIGHT))
+					continue;
+				// these would overlap the original or repeat checks made from its tail
+				if(sourceIndex == 1 && distance <= 2 && direction == backward)
+					continue;
+
+				BattleHex tail = sources[sourceIndex];
+				for(int step = 1; step <= distance; ++step)
+				{
+					tail = tail.cloneInDirection(direction, false);
+					if(!tail.isValid())
+						break;
+
+					BattleHex position = twoHex ? tail.cloneInDirection(forward, false) : tail;
+					if(accessibility.accessible(position, twoHex, side, false))
+						return position;
+				}
+			}
+		}
+	}
+	return BattleHex::INVALID;
+}
+
 bool CBattleInfoCallback::battleCanAddUnit(BattleSide side) const
 {
 	const int limit = LIBRARY->engineSettings()->getInteger(EGameSettings::COMBAT_MAX_UNITS_PER_SIDE);

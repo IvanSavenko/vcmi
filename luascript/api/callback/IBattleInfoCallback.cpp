@@ -77,6 +77,11 @@ void IBattleInfoCallbackProxy::registerMethods(MethodRegistrar & R)
 			{"side", "Battle side that would receive the new unit."}
 		}, {},
 		"False if the side already has as many units as the game allows. Check before summoning or cloning a unit.");
+	R.function<&IBattleInfoCallbackProxy::getCloneHex>("getCloneHex",
+		{
+			{"original", "Unit to be cloned."}
+		}, {},
+		"Returns the hex where a clone of the unit appears, or an invalid hex if there is no free room near the original.");
 	R.function<&IBattleInfoCallbackProxy::getFieldWidth>("getFieldWidth", {},
 		"Returns the number of hex columns on the battlefield, including the two edge columns that units cannot stand on.");
 	R.function<&IBattleInfoCallbackProxy::hasPenaltyOnLine>("hasPenaltyOnLine",
@@ -361,6 +366,11 @@ bool IBattleInfoCallbackProxy::isAccessibleForNewUnit(const IBattleInfoCallback 
 bool IBattleInfoCallbackProxy::canAddUnit(const IBattleInfoCallback & object, BattleSide side)
 {
 	return dynamic_cast<const CBattleInfoCallback &>(object).battleCanAddUnit(side);
+}
+
+BattleHex IBattleInfoCallbackProxy::getCloneHex(const IBattleInfoCallback & object, const battle::Unit & original)
+{
+	return dynamic_cast<const CBattleInfoCallback &>(object).getCloneHex(&original);
 }
 
 int IBattleInfoCallbackProxy::getFieldWidth(const IBattleInfoCallback &)

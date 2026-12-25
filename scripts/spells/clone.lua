@@ -29,11 +29,7 @@ function Script:apply(mechanics, server, target)
 		if unit:getCount() < 1 then goto continue end
 
 		local creature = unit:getCreature()
-		local hex = battle:getAvailableHex(
-			creature,
-			mechanics:getCasterSide(),
-			unit:getPosition()
-		)
+		local hex = battle:getCloneHex(unit)
 		if not hex:isValid() then break end
 
 		local cloneUnit = server:addUnit(battle, {
