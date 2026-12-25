@@ -309,6 +309,29 @@ TEST_F(BonusSystemTest, battlewideSkillPropagationToEnemies)
 	heroAine.detachFromSource(armor);
 }
 
+TEST_F(BonusSystemTest, removingPropagatedBonusKeepsCopiesOfSameLibraryBonus)
+{
+	// copies of one library bonus share its propagation updater, which must not tie their propagated bonuses together
+	auto libraryIntimidation = std::make_shared<Bonus>(BonusDuration::PERMANENT, BonusType::MORALE, BonusSource::SECONDARY_SKILL, -1, SecondarySkill(0));
+	libraryIntimidation->propagator = std::make_shared<CPropagatorNodeType>(BonusNodeType::BATTLE_WIDE);
+	libraryIntimidation->propagationUpdater = std::make_shared<OwnerUpdater>();
+	libraryIntimidation->limiter = std::make_shared<OppositeSideLimiter>();
+
+	auto aineIntimidation = std::make_shared<Bonus>(*libraryIntimidation);
+	heroAine.addNewBonus(aineIntimidation);
+	heroBron.addNewBonus(std::make_shared<Bonus>(*libraryIntimidation));
+
+	startBattle();
+
+	EXPECT_EQ(heroAine.valOfBonuses(BonusType::MORALE), -1);
+	EXPECT_EQ(heroBron.valOfBonuses(BonusType::MORALE), -1);
+
+	heroAine.removeBonus(aineIntimidation);
+
+	EXPECT_EQ(heroAine.valOfBonuses(BonusType::MORALE), -1);
+	EXPECT_EQ(heroBron.valOfBonuses(BonusType::MORALE), 0);
+}
+
 TEST_F(BonusSystemTest, legionPieces)
 {
 	TestBonusSystemNode townAndVisitor{BonusNodeType::TOWN_AND_VISITOR};

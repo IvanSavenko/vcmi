@@ -37,6 +37,8 @@ using TPropagatorPtr = std::shared_ptr<const IPropagator>;
 using TUpdaterPtr = std::shared_ptr<const IUpdater>;
 using TBonusParametersPtr = std::shared_ptr<const BonusParameters>;
 
+class CBonusSystemNode;
+
 /// Struct for handling bonuses of several types. Can be transferred to any hero
 struct DLL_LINKAGE Bonus : public std::enable_shared_from_this<Bonus>, public Serializeable, public scripting::ApiCopyable<Bonus>
 {
@@ -64,6 +66,11 @@ struct DLL_LINKAGE Bonus : public std::enable_shared_from_this<Bonus>, public Se
 	ImagePath customIconPath;
 	MetaString description;
 	PlayerColor bonusOwner = PlayerColor::CANNOT_DETERMINE;
+
+	/// Set on copies made by propagationUpdater: exported bonus and node it was propagated from, to remove exactly this copy
+	/// when propagation is undone. Not serialized, propagated bonuses are rebuilt after loading
+	std::weak_ptr<const Bonus> propagatedFrom;
+	const CBonusSystemNode * propagationSource = nullptr;
 
 	bool hidden = false;
 

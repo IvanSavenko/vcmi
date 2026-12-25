@@ -330,7 +330,7 @@ void CBonusSystemNode::removeBonus(const std::shared_ptr<Bonus>& b)
 	{
 		// fresh counter, so caches of nodes invalidated by a previous change are invalidated again
 		++globalCounter;
-		unpropagateBonus(b);
+		unpropagateBonus(b, *this);
 	}
 	else
 	{
@@ -368,6 +368,11 @@ void CBonusSystemNode::propagateBonus(const std::shared_ptr<Bonus> & b, const CB
 		auto propagated = b->propagationUpdater
 			? source.getUpdatedBonus(b, b->propagationUpdater)
 			: b;
+		if(propagated != b)
+		{
+			propagated->propagatedFrom = b;
+			propagated->propagationSource = &source;
+		}
 		bonuses.push_back(propagated);
 		logBonus->trace("Bonus (type=%d, val=%d) propagated to %s", static_cast<int>(propagated->type), propagated->val, nodeName());
 		invalidateChildrenNodes(globalCounter);
@@ -379,24 +384,39 @@ void CBonusSystemNode::propagateBonus(const std::shared_ptr<Bonus> & b, const CB
 		pname->propagateBonus(b, source);
 }
 
-void CBonusSystemNode::unpropagateBonus(const std::shared_ptr<Bonus> & b)
+BonusList::TInternalContainer::iterator CBonusSystemNode::findPropagatedCopy(const std::shared_ptr<Bonus> & b, const CBonusSystemNode & source)
+{
+	auto isCopyOf = [&b](const std::shared_ptr<Bonus> & bonus)
+	{
+		return !bonus->propagatedFrom.owner_before(b) && !b.owner_before(bonus->propagatedFrom);
+	};
+
+	auto exact = std::find_if(bonuses.begin(), bonuses.end(), [&](const auto & bonus){ return isCopyOf(bonus) && bonus->propagationSource == &source; });
+	if(exact != bonuses.end() || !b->propagationUpdater)
+		return exact;
+
+	// removal may come through another node than propagation did, e.g. a stack that leaves a hero that has joined a battle
+	const auto expected = source.getUpdatedBonus(b, b->propagationUpdater);
+	auto equal = std::find_if(bonuses.begin(), bonuses.end(), [&](const auto & bonus){ return isCopyOf(bonus) && bonus->val == expected->val && bonus->bonusOwner == expected->bonusOwner; });
+	if(equal != bonuses.end())
+		return equal;
+
+	return std::find_if(bonuses.begin(), bonuses.end(), isCopyOf);
+}
+
+void CBonusSystemNode::unpropagateBonus(const std::shared_ptr<Bonus> & b, const CBonusSystemNode & source)
 {
 	if(b->propagator->shouldBeAttached(this))
 	{
-		if (b->propagationUpdater)
-		{
-			bonuses.remove_if([b](const auto & bonus)
-			{
-				return bonus->propagationUpdater && bonus->propagationUpdater == b->propagationUpdater;
-			});
-		}
+		const auto copy = findPropagatedCopy(b, source);
+
+		if(copy != bonuses.end())
+			bonuses.erase(static_cast<int>(copy - bonuses.begin()));
+		// propagation updater may also return the bonus itself, if it had nothing to change
+		else if (bonuses -= b)
+			logBonus->trace("Bonus (type=%d, val=%d) is no longer propagated to %s", static_cast<int>(b->type), b->val, nodeName());
 		else
-		{
-			if (bonuses -= b)
-				logBonus->trace("Bonus (type=%d, val=%d) is no longer propagated to %s", static_cast<int>(b->type), b->val, nodeName());
-			else
-				logBonus->warn("Attempt to remove bonus (type=%d, val=%d), which is not propagated to %s", static_cast<int>(b->type), b->val, nodeName());
-		}
+			logBonus->warn("Attempt to remove bonus (type=%d, val=%d), which is not propagated to %s", static_cast<int>(b->type), b->val, nodeName());
 
 		invalidateChildrenNodes(globalCounter);
 	}
@@ -404,7 +424,7 @@ void CBonusSystemNode::unpropagateBonus(const std::shared_ptr<Bonus> & b)
 	TNodes lchildren;
 	getRedChildren(lchildren);
 	for(CBonusSystemNode *pname : lchildren)
-		pname->unpropagateBonus(b);
+		pname->unpropagateBonus(b, source);
 }
 
 void CBonusSystemNode::detachFromAll()
@@ -501,7 +521,7 @@ void CBonusSystemNode::removedRedDescendant(CBonusSystemNode & descendant) const
 	++globalCounter;
 	for(const auto & b : exportedBonuses)
 		if(b->propagator)
-			descendant.unpropagateBonus(b);
+			descendant.unpropagateBonus(b, *this);
 
 	TCNodes redParents;
 	getRedAncestors(redParents); //get all red parents recursively
@@ -510,7 +530,7 @@ void CBonusSystemNode::removedRedDescendant(CBonusSystemNode & descendant) const
 	{
 		for(const auto & b : parent->exportedBonuses)
 			if(b->propagator)
-				descendant.unpropagateBonus(b);
+				descendant.unpropagateBonus(b, *this);
 	}
 }
 

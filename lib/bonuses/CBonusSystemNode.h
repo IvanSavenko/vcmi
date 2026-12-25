@@ -74,7 +74,10 @@ private:
 	void getRedChildren(TNodes &out);
 
 	void propagateBonus(const std::shared_ptr<Bonus> & b, const CBonusSystemNode & source);
-	void unpropagateBonus(const std::shared_ptr<Bonus> & b);
+	/// Undoes propagateBonus of the same bonus, preferably one made through the same source
+	void unpropagateBonus(const std::shared_ptr<Bonus> & b, const CBonusSystemNode & source);
+	/// Copy of `b` made by its propagation updater that unpropagateBonus should remove, or end
+	BonusList::TInternalContainer::iterator findPropagatedCopy(const std::shared_ptr<Bonus> & b, const CBonusSystemNode & source);
 	bool actsAsBonusSourceOnly() const;
 
 	void newRedDescendant(CBonusSystemNode & descendant) const; //propagation needed
