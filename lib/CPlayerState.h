@@ -68,7 +68,8 @@ public:
 	std::vector<ScenarioEventJournalEntry> scenarioEventJournal;
 	std::vector<Bonus> battleBonuses; //additional bonuses to be added during battle with neutrals
 	std::map<uint32_t, std::map<ArtifactPosition, ArtifactID>> costumesArtifacts;
-	std::unique_ptr<JsonNode> playerLocalSettings; // Json with client-defined data, such as order of heroes or current hero paths. Not used by client/lib
+	/// Client-defined data of saves made before it was moved to game handler. Only set right after loading such save
+	std::unique_ptr<JsonNode> legacyLocalSettings;
 
 	bool cheated;
 	bool enteredWinningCheatCode, enteredLosingCheatCode; //if true, this player has entered cheat codes for loss / victory
@@ -123,7 +124,8 @@ public:
 		h & resources;
 		h & status;
 		h & turnTimer;
-		h & *playerLocalSettings;
+		if(!h.hasFeature(Handler::Version::DESYNC_DETECTION))
+			h & *legacyLocalSettings;
 		h & ownedObjects;
 
 		h & quests;

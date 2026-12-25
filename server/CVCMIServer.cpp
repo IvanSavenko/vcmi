@@ -399,6 +399,8 @@ void CVCMIServer::startGameImmediately()
 			sbuffer << color << " ";
 
 		logGlobal->info(sbuffer.str());
+		// before start, so that interfaces receive it before any turn begins
+		gh->sendPlayerLocalStates(activeConnection->connectionID, players);
 	}
 
 	gh->start(si->mode == EStartMode::LOAD_GAME);

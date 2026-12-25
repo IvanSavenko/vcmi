@@ -35,7 +35,7 @@ public:
 	{
 		if(const auto * localState = dynamic_cast<const SaveLocalState *>(&request))
 		{
-			*gameState->getPlayerState(localState->player)->playerLocalSettings = localState->data;
+			savedLocalStates[localState->player] = localState->data;
 			return ++requestID;
 		}
 
@@ -63,6 +63,9 @@ public:
 
 		return ++requestID;
 	}
+
+	/// Data that AI stored with saveLocalState, as server keeps it for the next load of the game
+	std::map<PlayerColor, JsonNode> savedLocalStates;
 
 	/// Movement results are reported to this gateway, like the server does
 	void notify(NK2AI::AIGateway & receiver)

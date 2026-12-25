@@ -460,7 +460,7 @@ void ApplyGhNetPackVisitor::visitQuestionAnswer(QuestionAnswer & pack)
 void ApplyGhNetPackVisitor::visitSaveLocalState(SaveLocalState & pack)
 {
 	gh.throwIfWrongPlayer(connection, &pack);
-	*gh.gameState().getPlayerState(pack.player)->playerLocalSettings = pack.data;
+	gh.playerLocalStates[pack.player] = pack.data;
 	result = true;
 }
 

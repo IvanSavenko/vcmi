@@ -596,19 +596,26 @@ void AIGateway::initGameInterface(std::shared_ptr<Environment> env, std::shared_
 	cc->waitTillRealize = true;
 
 	nullkiller->init(callback, this);
-	nullkiller->memory->loadOneWayPortalState(
-		(*cc->getPlayerState(playerID)->playerLocalSettings)["nullkiller2"]["oneWayPortals"]);
-	nullkiller->memory->removeStaleOneWayPortalJourneys(*cc);
 	memorizeVisitableObjs(nullkiller->memory, nullkiller->dangerHitMap, playerID, cc);
+}
+
+void AIGateway::localStateLoaded(const JsonNode & data)
+{
+	LOG_TRACE(logAi);
+	storedLocalState = data;
+	nullkiller->memory->loadOneWayPortalState(storedLocalState["nullkiller2"]["oneWayPortals"]);
+	nullkiller->memory->removeStaleOneWayPortalJourneys(*cc);
 }
 
 void AIGateway::saveOneWayPortalState()
 {
-	const JsonNode & storedState = *cc->getPlayerState(playerID)->playerLocalSettings;
-	JsonNode localState = storedState;
+	JsonNode localState = storedLocalState;
 	nullkiller->memory->saveOneWayPortalState(localState["nullkiller2"]["oneWayPortals"]);
-	if(localState != storedState)
-		cc->saveLocalState(localState);
+	if(localState == storedLocalState)
+		return;
+
+	cc->saveLocalState(localState);
+	storedLocalState = std::move(localState);
 }
 
 void AIGateway::yourTurn(QuestionID questionID)

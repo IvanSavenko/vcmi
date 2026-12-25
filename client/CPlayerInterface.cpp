@@ -1459,12 +1459,12 @@ void CPlayerInterface::initializeHeroTownList()
 		for(auto & town : cb->getTownsInfo())
 			localState->addOwnedTown(town);
 	}
+}
 
-	const std::optional<PlayerColor> callbackPlayer = cb->getPlayerID();
-	const PlayerColor localStatePlayer = callbackPlayer.value_or(playerID);
-	const PlayerState * playerState = cb->tryGetPlayerState(localStatePlayer);
-	if(playerState)
-		localState->deserialize(*playerState->playerLocalSettings);
+void CPlayerInterface::localStateLoaded(const JsonNode & data)
+{
+	EVENT_HANDLER_CALLED_BY_CLIENT;
+	localState->deserialize(data);
 
 	if(adventureInt)
 		adventureInt->onHeroChanged(nullptr);

@@ -329,4 +329,5 @@ void registerTypes(Serializer &s)
 	s.template registerType<GamestateChecksum>(282);
 	s.template registerType<GamestateSnapshot>(283);
 	s.template registerType<RequestGamestateSnapshot>(284);
+	s.template registerType<LoadLocalState>(285);
 }

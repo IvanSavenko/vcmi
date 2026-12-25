@@ -25,3 +25,18 @@ struct DLL_LINKAGE SaveLocalState : public CPackForServer
 		h & data;
 	}
 };
+
+/// Data sent earlier by SaveLocalState, returned by server to client that controls the player after the game was loaded
+struct DLL_LINKAGE LoadLocalState : public CPackForClient
+{
+	PlayerColor player;
+	JsonNode data;
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & player;
+		h & data;
+	}
+};

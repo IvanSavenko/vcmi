@@ -108,6 +108,7 @@ public:
 	void visitResponseStatistic(ResponseStatistic & pack) override;
 	void visitGamestateChecksum(GamestateChecksum & pack) override;
 	void visitGamestateSnapshot(GamestateSnapshot & pack) override;
+	void visitLoadLocalState(LoadLocalState & pack) override;
 };
 
 class ApplyFirstClientNetPackVisitor : public ::ICPackVisitor

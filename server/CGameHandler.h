@@ -14,6 +14,7 @@
 #include "../lib/callback/IGameEventCallback.h"
 #include "../lib/LoadProgress.h"
 #include "../lib/gameState/GameStatistics.h"
+#include "../lib/json/JsonNode.h"
 #include "../lib/networkPacks/PacksForServer.h"
 #include "../lib/serializer/GameConnectionID.h"
 #include "../lib/serializer/PlayerConnectionID.h"
@@ -73,6 +74,10 @@ public:
 	std::unique_ptr<StatisticDataSet> statistics;
 	std::unique_ptr<SpellCastEnvironment> spellEnv;
 	std::shared_ptr<CGameState> gs;
+
+	/// Client-defined data of each player, such as order of heroes or paths. Not part of gamestate, since only
+	/// the client that controls the player has it
+	std::map<PlayerColor, JsonNode> playerLocalStates;
 
 	//use enums as parameters, because doMove(sth, true, false, true) is not readable
 	enum EGuardLook {CHECK_FOR_GUARDS, IGNORE_GUARDS};
@@ -287,7 +292,15 @@ public:
 		h & *turnTimerHandler;
 
 		h & *statistics;
+
+		if(h.hasFeature(Handler::Version::DESYNC_DETECTION))
+			h & playerLocalStates;
+		else if(!h.saving)
+			takeLegacyLocalStates();
 	}
+
+	/// Sends stored client-defined data of every player to the connection that controls this player
+	void sendPlayerLocalStates(GameConnectionID connectionID, const std::set<PlayerColor> & players);
 
 	/// applies replay recording options of this game to the log kept inside the gamestate
 	void configureReplayLog(bool gameIsNew);
@@ -297,6 +310,8 @@ public:
 	void sendAndApply(CGarrisonOperationPack & pack);
 	void sendAndApply(SetResources & pack);
 	void sendAndApply(NewStructures & pack);
+
+	void takeLegacyLocalStates();
 
 	void wrongPlayerMessage(GameConnectionID connectionID, const CPackForServer * pack, PlayerColor expectedplayer);
 	/// Unconditionally throws with "Action not allowed" message

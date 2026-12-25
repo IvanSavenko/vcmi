@@ -224,10 +224,20 @@ public:
 		gateway->nullkiller->objectClusterizer->clusterize();
 	}
 
+	/// Recreates AI as loading of a save does, with state that AI stored on server
 	void restartGateway()
 	{
+		const auto savedLocalStates = client->savedLocalStates;
 		gateway.reset();
 		client.reset();
+
+		client = std::make_unique<ScriptedMovementClient>(gameState());
+		client->savedLocalStates = savedLocalStates;
+		gateway = makeGateway(PLAYER, client.get());
+		client->notify(*gateway);
+		if(savedLocalStates.count(PLAYER))
+			gateway->localStateLoaded(savedLocalStates.at(PLAYER));
+
 		preparePlanning();
 	}
 

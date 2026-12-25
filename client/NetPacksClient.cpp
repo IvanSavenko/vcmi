@@ -1227,6 +1227,10 @@ void ApplyClientNetPackVisitor::visitResponseStatistic(ResponseStatistic & pack)
 	callInterfaceIfPresent(cl, pack.player, &IGameEventsReceiver::responseStatistic, pack.statistic);
 }
 
+void ApplyClientNetPackVisitor::visitLoadLocalState(LoadLocalState & pack)
+{
+	callInterfaceIfPresent(cl, pack.player, &IGameEventsReceiver::localStateLoaded, pack.data);
+}
 
 void ApplyClientNetPackVisitor::visitGamestateChecksum(GamestateChecksum & pack)
 {

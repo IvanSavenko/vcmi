@@ -67,6 +67,11 @@ void SaveLocalState::visitTyped(ICPackVisitor & visitor)
 	visitor.visitSaveLocalState(*this);
 }
 
+void LoadLocalState::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitLoadLocalState(*this);
+}
+
 void PackageApplied::visitTyped(ICPackVisitor & visitor)
 {
 	visitor.visitPackageApplied(*this);

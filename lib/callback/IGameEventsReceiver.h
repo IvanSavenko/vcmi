@@ -100,6 +100,8 @@ public:
 	virtual void playerEndsTurn(PlayerColor player){};
 
 	virtual void responseStatistic(StatisticDataSet & statistic){};
+	/// Data that this interface stored on server with saveLocalState(), received after the game was loaded
+	virtual void localStateLoaded(const JsonNode & data){};
 
 	//TODO shouldn't be moved down the tree?
 	virtual void heroExchangeStarted(ObjectInstanceID hero1, ObjectInstanceID hero2, QuestionID questionID){};

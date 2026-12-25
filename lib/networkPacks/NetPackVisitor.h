@@ -212,4 +212,5 @@ public:
 	virtual void visitGamestateChecksum(GamestateChecksum & pack) {}
 	virtual void visitGamestateSnapshot(GamestateSnapshot & pack) {}
 	virtual void visitRequestGamestateSnapshot(RequestGamestateSnapshot & pack) {}
+	virtual void visitLoadLocalState(LoadLocalState & pack) {}
 };

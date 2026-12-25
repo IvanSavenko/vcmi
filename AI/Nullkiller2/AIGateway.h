@@ -101,6 +101,9 @@ public:
 
 	std::unique_ptr<Nullkiller> nullkiller;
 
+	/// Data last stored on server with saveLocalState(), to avoid resending it unchanged
+	JsonNode storedLocalState;
+
 	AIGateway();
 	~AIGateway();
 
@@ -180,6 +183,7 @@ public:
 
 	void makeTurn();
 	void saveOneWayPortalState();
+	void localStateLoaded(const JsonNode & data) override;
 
 	void buildArmyIn(const CGTownInstance * t);
 	void endTurn();

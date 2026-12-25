@@ -9,6 +9,7 @@
  */
 #include "StdInc.h"
 #include "CGameHandler.h"
+#include "../lib/networkPacks/SaveLocalState.h"
 
 #include "CVCMIServer.h"
 #include "TurnTimerHandler.h"
@@ -2025,6 +2026,30 @@ void CGameHandler::load(const StartInfo &info)
 	gs->setSaveDirectory(SavegamePath::generateGameDirectoryName(*startInfo, *gs->getMapHeader()));
 
 	configureReplayLog(false);
+}
+
+void CGameHandler::takeLegacyLocalStates()
+{
+	for(auto & [color, state] : gs->players)
+	{
+		if(!state.legacyLocalSettings->isNull())
+			playerLocalStates[color] = std::move(*state.legacyLocalSettings);
+		*state.legacyLocalSettings = JsonNode();
+	}
+}
+
+void CGameHandler::sendPlayerLocalStates(GameConnectionID connectionID, const std::set<PlayerColor> & players)
+{
+	for(const auto & color : players)
+	{
+		if(!playerLocalStates.count(color))
+			continue;
+
+		LoadLocalState pack;
+		pack.player = color;
+		pack.data = playerLocalStates.at(color);
+		gameServer().sendPack(pack, connectionID);
+	}
 }
 
 void CGameHandler::configureReplayLog(bool gameIsNew)
