@@ -99,7 +99,7 @@ uint32_t MapRendererBaseContext::getObjectRotation(ObjectInstanceID objectID) co
 	if(obj->ID == Obj::HERO)
 	{
 		const auto * hero = dynamic_cast<const CGHeroInstance *>(obj);
-		return hero->moveDir;
+		return GAME->map().getHeroDirection(hero);
 	}
 
 	if(obj->ID == Obj::BOAT)
@@ -107,7 +107,7 @@ uint32_t MapRendererBaseContext::getObjectRotation(ObjectInstanceID objectID) co
 		const auto * boat = dynamic_cast<const CGBoat *>(obj);
 
 		if(boat->getBoardedHero())
-			return boat->getBoardedHero()->moveDir;
+			return GAME->map().getHeroDirection(boat->getBoardedHero());
 		return boat->direction;
 	}
 	return 0;
@@ -164,7 +164,7 @@ int MapRendererBaseContext::attackedMonsterDirection(const CGObjectInstance * wa
 		// hero is gone once the battle is being torn down, while the map is still drawn
 		const auto * attacker = battle.second->getBattle()->getSideHero(BattleSide::ATTACKER);
 		if(attacker)
-			return attacker->moveDir;
+			return GAME->map().getHeroDirection(attacker);
 	}
 
 	return -1;

@@ -160,6 +160,8 @@ void HeroMovementController::onTryMoveHero(const CGHeroInstance * hero, const Tr
 	// Server initiated movement -> start movement animation
 	// Note that this movement is not necessarily of owned heroes - other players movement will also pass through this method
 
+	GAME->map().resetAttackFacing(hero);
+
 	if(details.result == TryMoveHero::EMBARK || details.result == TryMoveHero::DISEMBARK)
 	{
 		if (hero->tempOwner == GAME->interface()->playerID)
@@ -213,8 +215,7 @@ void HeroMovementController::onTryMoveHero(const CGHeroInstance * hero, const Tr
 		assert(posOffset.x >= 0 && posOffset.x < 3 && posOffset.y >= 0 && posOffset.y < 3);
 		if(posOffset.x < 0 || posOffset.x >= 3 || posOffset.y < 0 || posOffset.y >= 3)
 			return;
-		//FIXME: better handling of this case without const_cast
-		const_cast<CGHeroInstance *>(hero)->moveDir = dirLookup[posOffset.y][posOffset.x];
+		GAME->map().setAttackFacing(hero, dirLookup[posOffset.y][posOffset.x]);
 	}
 }
 

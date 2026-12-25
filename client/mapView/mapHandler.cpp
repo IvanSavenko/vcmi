@@ -34,6 +34,22 @@ bool CMapHandler::hasOngoingAnimations()
 	return false;
 }
 
+void CMapHandler::setAttackFacing(const CGHeroInstance * hero, uint8_t direction)
+{
+	attackFacing[hero->id] = direction;
+}
+
+void CMapHandler::resetAttackFacing(const CGHeroInstance * hero)
+{
+	attackFacing.erase(hero->id);
+}
+
+uint8_t CMapHandler::getHeroDirection(const CGHeroInstance * hero) const
+{
+	auto it = attackFacing.find(hero->id);
+	return it != attackFacing.end() ? it->second : hero->moveDir;
+}
+
 void CMapHandler::waitForOngoingAnimations()
 {
 	for(auto * observer : observers)

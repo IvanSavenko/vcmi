@@ -34,10 +34,18 @@ class CMapHandler
 	const CMap * map;
 	std::vector<IMapObjectObserver *> observers;
 
+	/// Direction that hero faces after attacking a monster, until it moves again. Visual only, unlike moveDir that is part of gamestate
+	std::map<ObjectInstanceID, uint8_t> attackFacing;
+
 public:
 	explicit CMapHandler(const CMap * map);
 
 	const CMap * getMap();
+
+	void setAttackFacing(const CGHeroInstance * hero, uint8_t direction);
+	void resetAttackFacing(const CGHeroInstance * hero);
+	/// Direction in which hero should be drawn
+	uint8_t getHeroDirection(const CGHeroInstance * hero) const;
 
 	/// returns true if tile is within map bounds
 	bool isInMap(const int3 & tile);
