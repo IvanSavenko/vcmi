@@ -205,11 +205,9 @@ void BattleWindow::createQuickSpellWindow()
 	OBJECT_CONSTRUCTION;
 
 	quickSpellWindow = std::make_shared<QuickSpellPanel>(owner);
-	quickSpellWindow->moveTo(Point(pos.x - 52, pos.y));
 
 	if(!unitActionWindow)
 		unitActionWindow = std::make_shared<UnitActionPanel>(owner);
-	unitActionWindow->moveTo(Point(pos.x + pos.w, pos.y));
 
 	if(settings["battle"]["enableQuickSpellPanel"].Bool())
 		showStickyQuickSpellWindow();
@@ -355,6 +353,7 @@ void BattleWindow::hideQueue()
 		pos.h -= queue->pos.h;
 	}
 	pos = center();
+	createTimerInfoWindows();
 	setPositionInfoWindow();
 	ENGINE->windows().totalRedraw();
 }
@@ -447,6 +446,10 @@ Rect BattleWindow::controllerPromptArea(Rect field) const
 
 void BattleWindow::setPositionInfoWindow()
 {
+	// re-centering after the queue is toggled keeps panels outside of the window at the top of the old layout
+	quickSpellWindow->moveTo(Point(pos.x - 52, pos.y));
+	unitActionWindow->moveTo(Point(pos.x + pos.w, pos.y));
+
 	int xOffsetAttacker = quickSpellWindow->isDisabled() ? 0 : -51;
 	int xOffsetDefender = unitActionWindow->isDisabled() ? 0 : 51;
 
