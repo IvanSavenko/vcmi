@@ -784,6 +784,8 @@ void GameStatePackVisitor::visitNewObject(NewObject & pack)
 	int3 objPosition = pack.newObject->anchorPos();
 	int3 objDimensions(pack.newObject->getWidth(), pack.newObject->getHeight(), 1);
 
+	// named here and not by server, so that counter of names advances on clients as well
+	gs.getMap().generateUniqueInstanceName(pack.newObject.get());
 	gs.getMap().addNewObject(pack.newObject);
 	gs.getMap().calculateGuardingGreaturePositions(objPosition - objDimensions - int3(1,1,0), objPosition + int3(1,1,0));
 

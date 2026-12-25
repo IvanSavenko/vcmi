@@ -4779,7 +4779,6 @@ std::shared_ptr<CGObjectInstance> CGameHandler::createNewObject(const int3 & vis
 	auto o = handler.create(&gameInfo(), nullptr);
 	handler.configureObject(o.get(), *randomizer);
 	assert(o->ID == objectID);
-	gs->getMap().generateUniqueInstanceName(o.get());
 
 	assert(!handler.getTemplates(terrainType).empty());
 	if (handler.getTemplates().empty())
