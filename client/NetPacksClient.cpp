@@ -1227,6 +1227,7 @@ void ApplyClientNetPackVisitor::visitResponseStatistic(ResponseStatistic & pack)
 	callInterfaceIfPresent(cl, pack.player, &IGameEventsReceiver::responseStatistic, pack.statistic);
 }
 
+
 void ApplyClientNetPackVisitor::visitGamestateChecksum(GamestateChecksum & pack)
 {
 	auto ownChecksum = gs.replayLog.getSnapshotChecksum(pack.day);
@@ -1247,6 +1248,8 @@ void ApplyClientNetPackVisitor::visitGamestateChecksum(GamestateChecksum & pack)
 		return;
 
 	cl.desyncReported = true;
+	GAME->server().getGameChat().onNewSystemMessageReceived(LIBRARY->generaltexth->translate("vcmi.adventureMap.desyncDetected"));
+
 	RequestGamestateSnapshot request;
 	request.day = pack.day;
 	cl.sendRequest(request, PlayerColor::NEUTRAL, false);
@@ -1288,6 +1291,10 @@ void ApplyClientNetPackVisitor::visitGamestateSnapshot(GamestateSnapshot & pack)
 		writeFile("client.bin", ownChapter->decompressSnapshot());
 		writeFile("server.bin", pack.isCompressed ? SaveFileFormat::decompress(pack.snapshot, pack.snapshotSize) : pack.snapshot);
 		logGlobal->error("Desync check: gamestates of client and server were written to %s", TextOperations::filesystemPathToUtf8(directory));
+
+		std::string message = LIBRARY->generaltexth->translate("vcmi.adventureMap.desyncReportSaved");
+		boost::replace_first(message, "%s", TextOperations::filesystemPathToUtf8(directory));
+		GAME->server().getGameChat().onNewSystemMessageReceived(message);
 	}
 	catch(const std::exception & e)
 	{
