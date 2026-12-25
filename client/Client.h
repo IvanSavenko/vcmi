@@ -165,6 +165,9 @@ public:
 	/// While set, this client only observes a replay and must not send anything to the server
 	std::atomic<bool> observerMode = false;
 
+	/// Set once gamestate of server was requested after a desync. Later days differ as well, so they are not reported
+	bool desyncReported = false;
+
 	void handlePack(CPackForClient & pack); //applies the given pack and deletes it
 
 	/// Applies the pack on gamestate only, without notifying any interface.

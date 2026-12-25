@@ -106,6 +106,8 @@ public:
 	void visitPlayerCheated(PlayerCheated & pack) override;
 	void visitChangeTownName(ChangeTownName & pack) override;
 	void visitResponseStatistic(ResponseStatistic & pack) override;
+	void visitGamestateChecksum(GamestateChecksum & pack) override;
+	void visitGamestateSnapshot(GamestateSnapshot & pack) override;
 };
 
 class ApplyFirstClientNetPackVisitor : public ::ICPackVisitor

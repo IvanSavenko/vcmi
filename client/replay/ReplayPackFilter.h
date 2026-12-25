@@ -60,6 +60,8 @@ class ReplayPackFilter final : public ICPackVisitor
 	void visitMapObjectSelectDialog(MapObjectSelectDialog & pack) override { markInteractive(); }
 	void visitShowWorldViewEx(ShowWorldViewEx & pack) override { markInteractive(); }
 	void visitResponseStatistic(ResponseStatistic & pack) override { markInteractive(); }
+	void visitGamestateChecksum(GamestateChecksum & pack) override { markInteractive(); }
+	void visitGamestateSnapshot(GamestateSnapshot & pack) override { markInteractive(); }
 	void visitSystemMessage(SystemMessage & pack) override { markInteractive(); }
 	void visitPlayerMessageClient(PlayerMessageClient & pack) override { markInteractive(); }
 

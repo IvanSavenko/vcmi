@@ -837,6 +837,14 @@ void NewTurnProcessor::onNewTurn()
 
 	gameHandler->sendAndApply(n);
 
+	if(auto checksum = gameHandler->gameState().replayLog.getSnapshotChecksum(n.day))
+	{
+		GamestateChecksum pack;
+		pack.day = n.day;
+		pack.checksum = *checksum;
+		gameHandler->sendAndApply(pack);
+	}
+
 	// neutral towns have no turn of their own, so their events occur as soon as the day starts
 	for (const auto & townID : gameHandler->gameState().getMap().getAllTowns())
 	{

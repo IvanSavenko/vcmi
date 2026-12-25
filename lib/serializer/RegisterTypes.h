@@ -326,4 +326,7 @@ void registerTypes(Serializer &s)
 	s.template registerType<LobbyQuickLoadInfo>(279);
 	s.template registerType<LobbyNextCampaignScenario>(280);
 	s.template registerType<LobbyReloadMods>(281);
+	s.template registerType<GamestateChecksum>(282);
+	s.template registerType<GamestateSnapshot>(283);
+	s.template registerType<RequestGamestateSnapshot>(284);
 }

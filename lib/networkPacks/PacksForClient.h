@@ -1640,3 +1640,37 @@ struct DLL_LINKAGE ResponseStatistic : public CPackForClient
 		h & statistic;
 	}
 };
+
+/// Checksum of gamestate snapshot that server took at the start of the day, for detection of desyncs
+struct DLL_LINKAGE GamestateChecksum : public CPackForClient
+{
+	uint32_t day = 0;
+	uint32_t checksum = 0;
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & day;
+		h & checksum;
+	}
+};
+
+/// Gamestate snapshot of the server, sent to the client that has requested it
+struct DLL_LINKAGE GamestateSnapshot : public CPackForClient
+{
+	uint32_t day = 0;
+	std::vector<std::byte> snapshot;
+	uint32_t snapshotSize = 0;
+	bool isCompressed = false;
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & day;
+		h & snapshot;
+		h & snapshotSize;
+		h & isCompressed;
+	}
+};

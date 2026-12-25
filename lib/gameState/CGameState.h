@@ -227,6 +227,10 @@ public:
 	/// The campaign is left out as well, it never changes during the game.
 	std::vector<std::byte> saveToMemory();
 
+	/// Serializes gamestate as saveToMemory() does, calling onMismatch from inside of serialize() of the first field
+	/// that differs from `reference`, or after serialization if data ends earlier. Returns true if there was no difference
+	bool compareWithSnapshot(const std::vector<std::byte> & reference, const std::function<void(size_t offset)> & onMismatch);
+
 	/// Replaces contents of this gamestate with a snapshot made by saveToMemory().
 	/// Identity of this object is preserved, so all shared_ptr's to it stay valid.
 	/// `campaign` is the campaign of the game the snapshot was made in, null outside of campaigns.
@@ -262,6 +266,7 @@ public:
 
 private:
 	void setCampaign(std::shared_ptr<const Campaign> campaign);
+	void writeSnapshot(BinarySerializer & serializer);
 
 	// ----- initialization -----
 	void initNewGame(const IMapService * mapService, vstd::RNG & randomGenerator, bool allowSavingRandomMap, Load::ProgressAccumulator & progressTracking);

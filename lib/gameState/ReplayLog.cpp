@@ -58,6 +58,9 @@ void ReplayLog::beginDay(uint32_t day, std::vector<std::byte> gamestateSnapshot)
 {
 	logGlobal->debug("Replay: new chapter, snapshot of %d bytes, %d chapters kept", gamestateSnapshot.size(), chapters.size() + 1);
 
+	lastSnapshotDay = day;
+	lastSnapshotChecksum = static_cast<uint32_t>(crc32(0, reinterpret_cast<const Bytef *>(gamestateSnapshot.data()), static_cast<uInt>(gamestateSnapshot.size())));
+
 	chapters.emplace_back();
 	chapters.back().day = day;
 	chapters.back().snapshotSize = gamestateSnapshot.size();
@@ -184,6 +187,13 @@ bool ReplayLog::canReplayEntireGame() const
 const std::vector<ReplayChapter> & ReplayLog::getChapters() const
 {
 	return chapters;
+}
+
+std::optional<uint32_t> ReplayLog::getSnapshotChecksum(uint32_t day) const
+{
+	if(lastSnapshotDay != day)
+		return std::nullopt;
+	return lastSnapshotChecksum;
 }
 
 std::vector<std::byte> ReplayChapter::decompressSnapshot() const

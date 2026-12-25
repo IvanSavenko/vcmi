@@ -1884,7 +1884,7 @@ void CGameState::loadReplaySnapshots(BinaryDeserializer & replay)
 	replayLog.restoreSnapshots(std::move(snapshots));
 }
 
-std::vector<std::byte> CGameState::saveToMemory()
+void CGameState::writeSnapshot(BinarySerializer & serializer)
 {
 	// a snapshot is stored inside the replay log itself, so the log must not be part of it.
 	// Swapping keeps the serialized layout identical - an empty log is written instead.
@@ -1894,13 +1894,36 @@ std::vector<std::byte> CGameState::saveToMemory()
 	std::shared_ptr<const Campaign> campaignBackup = scenarioOps->campState ? scenarioOps->campState->getCampaignPtr() : nullptr;
 	setCampaign(nullptr);
 
-	CMemorySerializer serializer;
-	serializer.oser & *this;
+	serializer & *this;
 
 	setCampaign(campaignBackup);
 	std::swap(logBackup, replayLog);
+}
 
+std::vector<std::byte> CGameState::saveToMemory()
+{
+	BinarySerializer serializer;
+	writeSnapshot(serializer);
 	return serializer.extractBuffer();
+}
+
+bool CGameState::compareWithSnapshot(const std::vector<std::byte> & reference, const std::function<void(size_t offset)> & onMismatch)
+{
+	bool differs = false;
+	BinarySerializer serializer;
+	serializer.compareWith(reference, [&](size_t offset)
+	{
+		differs = true;
+		onMismatch(offset);
+	});
+	writeSnapshot(serializer);
+
+	if(!differs && serializer.getBuffer().size() != reference.size())
+	{
+		differs = true;
+		onMismatch(serializer.getBuffer().size());
+	}
+	return !differs;
 }
 
 void CGameState::setCampaign(std::shared_ptr<const Campaign> campaign)

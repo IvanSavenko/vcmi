@@ -60,6 +60,14 @@ public:
 		return buffer;
 	}
 
+	/// Calls onMismatch, from inside of serialize() of the differing field, at the first written byte that differs from `data`.
+	/// Data written past the end of `data` is a difference as well, data that ends too early has to be checked by the caller
+	void compareWith(const std::vector<std::byte> & data, std::function<void(size_t offset)> onMismatch)
+	{
+		reference = &data;
+		onReferenceMismatch = std::move(onMismatch);
+	}
+
 	/// Hands out everything written so far and leaves the buffer empty
 	std::vector<std::byte> extractBuffer()
 	{
@@ -74,6 +82,8 @@ private:
 	std::unordered_map<std::string, uint32_t> savedStrings;
 	std::unordered_map<const Serializeable*, uint32_t> savedPointers;
 	std::vector<std::byte> buffer;
+	const std::vector<std::byte> * reference = nullptr;
+	std::function<void(size_t offset)> onReferenceMismatch;
 
 	static constexpr bool trackSerializedPointers = true;
 
@@ -96,7 +106,24 @@ private:
 	void write(const void * data, size_t size)
 	{
 		const auto * bytes = static_cast<const std::byte *>(data);
+		if(reference)
+			compareWithReference(bytes, size);
 		buffer.insert(buffer.end(), bytes, bytes + size);
+	}
+
+	void compareWithReference(const std::byte * bytes, size_t size)
+	{
+		const size_t offset = buffer.size();
+		for(size_t i = 0; i < size; ++i)
+		{
+			if(offset + i >= reference->size() || (*reference)[offset + i] != bytes[i])
+			{
+				// reported only once - everything after the first difference is shifted anyway
+				reference = nullptr;
+				onReferenceMismatch(offset + i);
+				return;
+			}
+		}
 	}
 
 	void saveEncodedInteger(int64_t value)

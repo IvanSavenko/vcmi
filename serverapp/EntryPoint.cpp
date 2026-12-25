@@ -25,6 +25,8 @@
 #include "../lib/modding/LibraryLoadContext.h"
 #include "../lib/modding/ModUtility.h"
 #include "../lib/modding/ModManager.h"
+#include "../lib/gameState/CGameState.h"
+#include "../lib/gameState/SaveMetadata.h"
 #include "callback/EditorCallback.h"
 #include "campaign/CampaignHandler.h"
 #include "mapping/CMap.h"
@@ -36,6 +38,11 @@
 #include "../luascript/LuaModule.h"
 
 #include <boost/program_options.hpp>
+#include <boost/stacktrace.hpp>
+
+#ifdef VCMI_XDG
+#include <dlfcn.h>
+#endif
 
 #include <vcmi/scripting/Service.h>
 
@@ -358,6 +365,92 @@ static void exportConfiguration(const LibraryLoadContext & context)
 	logGlobal->info("Extracted files can be found in " + TextOperations::filesystemPathToUtf8(outPath) + " directory");
 }
 
+static std::vector<std::byte> readDumpFile(const boost::filesystem::path & path)
+{
+	std::ifstream file(path.c_str(), std::ios::binary);
+	if(!file)
+		throw std::runtime_error("Failed to open " + TextOperations::filesystemPathToUtf8(path));
+	std::vector<char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	return std::vector<std::byte>(reinterpret_cast<const std::byte *>(data.data()), reinterpret_cast<const std::byte *>(data.data() + data.size()));
+}
+
+/// Current call stack with file and line of each frame, including inlined ones that are the most of serialization code
+static std::string describeCallStack()
+{
+#ifdef VCMI_XDG
+	// boost::stacktrace can not resolve hidden symbols of libvcmi, while addr2line works with offsets in debug info
+	std::string result;
+	for(const auto & frame : boost::stacktrace::stacktrace())
+	{
+		Dl_info info;
+		if(!dladdr(frame.address(), &info) || !info.dli_fname)
+			continue;
+
+		const auto offset = reinterpret_cast<uintptr_t>(frame.address()) - reinterpret_cast<uintptr_t>(info.dli_fbase);
+		const std::string command = boost::str(boost::format("addr2line -f -i -C -e '%s' 0x%x") % info.dli_fname % (offset - 1));
+		std::unique_ptr<FILE, int(*)(FILE *)> pipe(popen(command.c_str(), "r"), pclose);
+		if(!pipe)
+			return boost::stacktrace::to_string(boost::stacktrace::stacktrace());
+
+		std::array<char, 4096> line;
+		std::vector<std::string> lines;
+		while(fgets(line.data(), line.size(), pipe.get()))
+			lines.emplace_back(boost::trim_copy(std::string(line.data())));
+
+		// output alternates between function name and its location, innermost inlined function first
+		for(size_t i = 0; i + 1 < lines.size(); i += 2)
+			result += lines[i + 1] + "  " + lines[i] + "\n";
+	}
+	return result;
+#else
+	return boost::stacktrace::to_string(boost::stacktrace::stacktrace());
+#endif
+}
+
+/// Loads `loaded` snapshot and serializes it again, reporting first difference from `reference`. Returns true if there is none
+static bool compareGamestate(const std::vector<std::byte> & loaded, const std::vector<std::byte> & reference, const std::string & description)
+{
+	auto gameState = std::make_shared<CGameState>();
+	gameState->loadFromMemory(loaded, nullptr);
+
+	const bool identical = gameState->compareWithSnapshot(reference, [&](size_t offset)
+	{
+		logGlobal->error("%s: first difference at byte %d of %d. Stack of serialization:\n%s", description, offset, reference.size(), describeCallStack());
+	});
+
+	if(identical)
+		logGlobal->info("%s: no differences", description);
+	return identical;
+}
+
+/// Compares gamestates of client and server written by client on desync. Returns process exit code
+static int compareGamestates(const boost::filesystem::path & directory, const JsonNode & metadata)
+{
+	try
+	{
+		SaveMetadata::verifyMods(metadata);
+
+		if(metadata["serializationVersion"].Integer() != static_cast<int>(ESerializationVersion::CURRENT))
+			throw std::runtime_error("Gamestates were written with serialization version " + std::to_string(metadata["serializationVersion"].Integer()) + ", while this build has " + std::to_string(static_cast<int>(ESerializationVersion::CURRENT)));
+
+		if(metadata["vcmiCommit"].String() != GameConstants::GIT_SHA1)
+			logGlobal->warn("Gamestates were written by build %s, while this is build %s. Comparison may report differences in code changed since then", metadata["vcmiCommit"].String(), GameConstants::GIT_SHA1);
+
+		const auto client = readDumpFile(directory / "client.bin");
+		const auto server = readDumpFile(directory / "server.bin");
+
+		// a difference here comes from loading itself and has to be fixed first, since it would hide real desync
+		if(!compareGamestate(client, client, "Client gamestate compared with itself"))
+			return 1;
+		return compareGamestate(client, server, "Client gamestate compared with server") ? 0 : 1;
+	}
+	catch(const std::exception & e)
+	{
+		logGlobal->error("Failed to compare gamestates: %s", e.what());
+		return 1;
+	}
+}
+
 static void handleCommandOptions(int argc, const char * argv[], boost::program_options::variables_map & options)
 {
 	boost::program_options::options_description opts("Allowed options");
@@ -366,6 +459,7 @@ static void handleCommandOptions(int argc, const char * argv[], boost::program_o
 	("version,v", "display version information and exit")
 	("run-by-client", "indicate that server launched by client on same machine")
 	("dummy-run", "Shutdown immediately after loading was sucessful")
+	("compare-gamestates", boost::program_options::value<std::string>(), "Compare gamestates of client and server from specified desync directory, with mods of that game")
 	("creature-values", "Compute AI values and fight values of all creatures and compare them against configured values")
 	("export-config", "Export configuration of game objects from all active mods into json files")
 	("translate-mod", boost::program_options::value<std::string>(), "Export translations for specified mod")
@@ -436,7 +530,15 @@ int main(int argc, const char * argv[])
 	initializeBaseFilesystem(false);
 	auto mods = std::make_unique<ModManager>();
 	auto library = std::make_unique<GameLibrary>();
-	library->initializeFilesystem(mods->createSnapshot());
+
+	std::optional<JsonNode> desyncMetadata;
+	if(opts.count("compare-gamestates"))
+	{
+		const auto data = readDumpFile(boost::filesystem::path(opts["compare-gamestates"].as<std::string>()) / "metadata.json");
+		desyncMetadata = JsonNode(data.data(), data.size(), "metadata.json");
+	}
+
+	library->initializeFilesystem(desyncMetadata ? mods->createSnapshot((*desyncMetadata)["mods"], true) : mods->createSnapshot());
 	logConfigurator.configure();
 
 	if(opts.count("export-config"))
@@ -450,7 +552,12 @@ int main(int argc, const char * argv[])
 	mods->setValidatedChecksums(library->modh->getValidatedChecksums());
 	setGameLibrary(std::move(library));
 
-	if(opts.count("creature-values"))
+	int exitCode = 0;
+	if(desyncMetadata)
+	{
+		exitCode = compareGamestates(boost::filesystem::path(opts["compare-gamestates"].as<std::string>()), *desyncMetadata);
+	}
+	else if(opts.count("creature-values"))
 	{
 		CreatureValueEstimator::run();
 	}
@@ -471,5 +578,5 @@ int main(int argc, const char * argv[])
 	logConfigurator.deconfigure();
 
 	setGameLibrary(nullptr);
-	return 0;
+	return exitCode;
 }

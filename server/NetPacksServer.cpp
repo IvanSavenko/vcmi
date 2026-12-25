@@ -11,6 +11,7 @@
 #include "ServerNetPackVisitors.h"
 
 #include "CGameHandler.h"
+#include "IGameServer.h"
 #include "battles/BattleProcessor.h"
 #include "processors/HeroPoolProcessor.h"
 #include "processors/PlayerMessageProcessor.h"
@@ -504,6 +505,29 @@ void ApplyGhNetPackVisitor::visitRequestStatistic(RequestStatistic & pack)
 	gh.throwIfPlayerNotActive(connection, &pack);
 
 	result = gh.responseStatistic(pack.player);
+}
+
+void ApplyGhNetPackVisitor::visitRequestGamestateSnapshot(RequestGamestateSnapshot & pack)
+{
+	// no permission check - every client already has the complete gamestate
+	for(const auto & chapter : gh.gameState().replayLog.getChapters())
+	{
+		if(chapter.day != pack.day || chapter.gamestateSnapshot.empty())
+			continue;
+
+		GamestateSnapshot reply;
+		reply.day = chapter.day;
+		reply.snapshot = chapter.gamestateSnapshot;
+		reply.snapshotSize = chapter.snapshotSize;
+		reply.isCompressed = chapter.isCompressed;
+		// sent only to requester and not applied, to keep snapshot out of the replay log
+		gh.gameServer().sendPack(reply, connection);
+		result = true;
+		return;
+	}
+
+	gh.complain("No gamestate snapshot of day " + std::to_string(pack.day));
+	result = false;
 }
 
 void ApplyGhNetPackVisitor::visitPlayerMessage(PlayerMessage & pack)

@@ -970,3 +970,18 @@ void ResponseStatistic::visitTyped(ICPackVisitor & visitor)
 {
 	visitor.visitResponseStatistic(*this);
 }
+
+void GamestateChecksum::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitGamestateChecksum(*this);
+}
+
+void GamestateSnapshot::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitGamestateSnapshot(*this);
+}
+
+void RequestGamestateSnapshot::visitTyped(ICPackVisitor & visitor)
+{
+	visitor.visitRequestGamestateSnapshot(*this);
+}

@@ -94,6 +94,10 @@ class DLL_LINKAGE ReplayLog
 	/// set by configure(), deliberately not serialized - only the recording side turns it on
 	bool recordingPacks = false;
 
+	/// day and checksum of the last snapshot taken in this session, not serialized since a loaded log has no snapshot taken locally
+	uint32_t lastSnapshotDay = 0;
+	std::optional<uint32_t> lastSnapshotChecksum;
+
 	void dropExpiredData();
 
 public:
@@ -123,6 +127,9 @@ public:
 	bool canReplayEntireGame() const;
 
 	const std::vector<ReplayChapter> & getChapters() const;
+
+	/// Checksum of snapshot taken locally at the start of the specified day, if any
+	std::optional<uint32_t> getSnapshotChecksum(uint32_t day) const;
 
 	/// Moves snapshots out of the log, so that they can be saved apart from the rest of the gamestate
 	std::vector<std::vector<std::byte>> extractSnapshots();

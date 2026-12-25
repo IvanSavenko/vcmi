@@ -757,6 +757,20 @@ struct DLL_LINKAGE RequestStatistic : public CPackForServer
 	void visitTyped(ICPackVisitor & visitor) override;
 };
 
+/// Sent by client which gamestate differs from the one of server
+struct DLL_LINKAGE RequestGamestateSnapshot : public CPackForServer
+{
+	uint32_t day = 0;
+
+	void visitTyped(ICPackVisitor & visitor) override;
+
+	template <typename Handler> void serialize(Handler & h)
+	{
+		h & static_cast<CPackForServer &>(*this);
+		h & day;
+	}
+};
+
 /***********************************************************************************************************/
 
 struct DLL_LINKAGE SaveGame : public CPackForServer

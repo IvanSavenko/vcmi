@@ -67,6 +67,7 @@ public:
 	void visitDigWithHero(DigWithHero & pack) override;
 	void visitCastAdvSpell(CastAdvSpell & pack) override;
 	void visitRequestStatistic(RequestStatistic & pack) override;
+	void visitRequestGamestateSnapshot(RequestGamestateSnapshot & pack) override;
 	void visitPlayerMessage(PlayerMessage & pack) override;
 	void visitSaveLocalState(SaveLocalState & pack) override;
 };

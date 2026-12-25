@@ -43,6 +43,12 @@
 #include "../lib/mapObjects/CGMarket.h"
 #include "../lib/mapObjects/CGTownInstance.h"
 #include "../lib/gameState/CGameState.h"
+#include "../lib/gameState/SaveMetadata.h"
+#include "../lib/serializer/ESerializationVersion.h"
+#include "../lib/serializer/SaveFileFormat.h"
+#include "../lib/texts/TextOperations.h"
+
+#include <vstd/DateUtils.h>
 #include "../lib/CStack.h"
 #include "../lib/battle/BattleInfo.h"
 #include "../lib/GameConstants.h"
@@ -1219,4 +1225,72 @@ void ApplyClientNetPackVisitor::visitChangeTownName(ChangeTownName & pack)
 void ApplyClientNetPackVisitor::visitResponseStatistic(ResponseStatistic & pack)
 {
 	callInterfaceIfPresent(cl, pack.player, &IGameEventsReceiver::responseStatistic, pack.statistic);
+}
+
+void ApplyClientNetPackVisitor::visitGamestateChecksum(GamestateChecksum & pack)
+{
+	auto ownChecksum = gs.replayLog.getSnapshotChecksum(pack.day);
+	if(!ownChecksum)
+	{
+		logGlobal->warn("Desync check: no local gamestate snapshot of day %d", pack.day);
+		return;
+	}
+
+	if(*ownChecksum == pack.checksum)
+	{
+		logGlobal->debug("Desync check: gamestate of day %d matches server", pack.day);
+		return;
+	}
+
+	logGlobal->error("Desync check: gamestate of day %d differs from server! Checksums: %08x on client, %08x on server", pack.day, *ownChecksum, pack.checksum);
+	if(cl.desyncReported)
+		return;
+
+	cl.desyncReported = true;
+	RequestGamestateSnapshot request;
+	request.day = pack.day;
+	cl.sendRequest(request, PlayerColor::NEUTRAL, false);
+}
+
+void ApplyClientNetPackVisitor::visitGamestateSnapshot(GamestateSnapshot & pack)
+{
+	const ReplayChapter * ownChapter = nullptr;
+	for(const auto & chapter : gs.replayLog.getChapters())
+		if(chapter.day == pack.day)
+			ownChapter = &chapter;
+
+	if(!ownChapter || ownChapter->gamestateSnapshot.empty())
+	{
+		logGlobal->error("Desync check: no local gamestate snapshot of day %d to compare with server", pack.day);
+		return;
+	}
+
+	JsonNode metadata = SaveMetadata::create(gs);
+	metadata["vcmiCommit"].String() = GameConstants::GIT_SHA1;
+	metadata["serializationVersion"].Integer() = static_cast<int>(ESerializationVersion::CURRENT);
+
+	const auto directory = VCMIDirs::get().userLogsPath() / ("desync_" + vstd::getDateTimeISO8601Basic(std::time(nullptr)));
+
+	auto writeFile = [&directory](const std::string & name, const std::vector<std::byte> & data)
+	{
+		std::ofstream file((directory / name).c_str(), std::ios::binary);
+		file.write(reinterpret_cast<const char *>(data.data()), data.size());
+		if(!file)
+			throw std::runtime_error("Failed to write " + name);
+	};
+
+	// a failed dump must not break the game, which is still playable
+	try
+	{
+		boost::filesystem::create_directories(directory);
+		const std::string metadataText = metadata.toString();
+		writeFile("metadata.json", std::vector<std::byte>(reinterpret_cast<const std::byte *>(metadataText.data()), reinterpret_cast<const std::byte *>(metadataText.data() + metadataText.size())));
+		writeFile("client.bin", ownChapter->decompressSnapshot());
+		writeFile("server.bin", pack.isCompressed ? SaveFileFormat::decompress(pack.snapshot, pack.snapshotSize) : pack.snapshot);
+		logGlobal->error("Desync check: gamestates of client and server were written to %s", TextOperations::filesystemPathToUtf8(directory));
+	}
+	catch(const std::exception & e)
+	{
+		logGlobal->error("Desync check: failed to write gamestates to %s: %s", TextOperations::filesystemPathToUtf8(directory), e.what());
+	}
 }
