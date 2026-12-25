@@ -30,7 +30,7 @@ struct BonusLimitationContext
 	const BonusList & stillUndecided;
 };
 
-class DLL_LINKAGE ILimiter : public Serializeable
+class DLL_LINKAGE ILimiter : public SerializeableValue
 {
 public:
 	enum class EDecision : uint8_t

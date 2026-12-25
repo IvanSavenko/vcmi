@@ -25,7 +25,7 @@ class UnitOnHexLimiter;
 
 // observers for updating bonuses based on certain events (e.g. hero gaining level)
 
-class DLL_LINKAGE IUpdater : public Serializeable
+class DLL_LINKAGE IUpdater : public SerializeableValue
 {
 public:
 	virtual ~IUpdater() = default;

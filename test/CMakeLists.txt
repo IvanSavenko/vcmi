@@ -62,6 +62,7 @@ set(test_SRCS
 		serializer/BattleActionSerializationTest.cpp
 		serializer/BinarySerializerCompareTest.cpp
 		serializer/SaveFileTest.cpp
+		serializer/SerializeableValueTest.cpp
 
 		map/CMapEditManagerTest.cpp
 		map/CMapFormatTest.cpp

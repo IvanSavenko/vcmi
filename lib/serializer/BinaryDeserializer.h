@@ -11,6 +11,7 @@
 
 #include "CSerializer.h"
 #include "ESerializationVersion.h"
+#include "Serializeable.h"
 #include "SerializerReflection.h"
 #include "../bonuses/BonusEnum.h"
 
@@ -225,7 +226,8 @@ private:
 		}
 
 		uint32_t pid = 0xffffffff; //pointer id (or maybe rather pointee id)
-		if(trackSerializedPointers)
+		// see SerializeableValue
+		if(trackSerializedPointers && !(std::is_base_of_v<SerializeableValue, std::remove_cv_t<std::remove_pointer_t<T>>> && hasFeature(Version::DESYNC_DETECTION)))
 		{
 			load(pid); //get the id
 			auto i = loadedPointers.find(pid); //lookup

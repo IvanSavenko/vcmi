@@ -15,3 +15,9 @@ class Serializeable
 public:
     virtual ~Serializeable() = default;
 };
+
+/// Tag for immutable data that objects share only to save memory, such as bonus limiters or object templates.
+/// Serialized by content on every use, since a loaded game holds copies where the live one shares objects of game library
+class SerializeableValue : public Serializeable
+{
+};

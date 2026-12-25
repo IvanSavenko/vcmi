@@ -16,7 +16,7 @@
 
 extern DLL_LINKAGE const std::map<std::string, TPropagatorPtr> bonusPropagatorMap;
 
-class DLL_LINKAGE IPropagator : public Serializeable
+class DLL_LINKAGE IPropagator : public SerializeableValue
 {
 public:
 	virtual ~IPropagator() = default;

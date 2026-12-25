@@ -12,6 +12,7 @@
 #include "CSerializer.h"
 #include "CTypeList.h"
 #include "ESerializationVersion.h"
+#include "Serializeable.h"
 #include "SerializerReflection.h"
 
 /// Main class for serialization of classes into binary form, written into a memory buffer
@@ -207,7 +208,7 @@ private:
 		if(data == nullptr)
 			return;
 
-		if(trackSerializedPointers)
+		if(trackSerializedPointers && !(std::is_base_of_v<SerializeableValue, std::remove_cv_t<std::remove_pointer_t<T>>> && hasFeature(Version::DESYNC_DETECTION)))
 		{
 			// We might have an object that has multiple inheritance and store it via the non-first base pointer.
 			// Therefore, all pointers need to be normalized to the actual object address.

@@ -22,7 +22,7 @@ class IIdentifierResolver;
 class ISimpleResourceLoader;
 class int3;
 
-class DLL_LINKAGE ObjectTemplate : public Serializeable
+class DLL_LINKAGE ObjectTemplate : public SerializeableValue
 {
 	enum EBlockMapBits
 	{
