@@ -140,7 +140,26 @@ ui8 CMapHeader::levels() const
 	return mapLayers.size();
 }
 
+static JsonNode getLocalizedStrings(const JsonNode & translations);
+
 void CMapHeader::registerMapStrings()
+{
+	const JsonNode strings = getLocalizedStrings(translations);
+	for(const auto & s : strings.Struct())
+		texts->registerString("map", TextIdentifier(s.first), s.second.String());
+}
+
+std::shared_ptr<TextLocalizationContainer> CMapHeader::createLocalizedTexts() const
+{
+	auto result = std::make_shared<TextLocalizationContainer>();
+	const JsonNode strings = getLocalizedStrings(translations);
+	for(const auto & s : strings.Struct())
+		result->registerString("map", TextIdentifier(s.first), s.second.String());
+	return result;
+}
+
+/// Strings of preferred language merged over the base language of the map, or nothing if map has no translations
+static JsonNode getLocalizedStrings(const JsonNode & translations)
 {
 	//get supported languages. Assuming that translation containing most strings is the base language
 	std::set<std::string, std::less<>> mapLanguages;
@@ -157,7 +176,7 @@ void CMapHeader::registerMapStrings()
 	}
 	
 	if(maxStrings == 0 || mapLanguages.empty())
-		return;
+		return JsonNode();
 	
 	//identifying base languages
 	for(auto & translation : translations.Struct())
@@ -192,9 +211,7 @@ void CMapHeader::registerMapStrings()
 	JsonNode data = translations[baseLanguage];
 	if(language != baseLanguage)
 		JsonUtils::mergeCopy(data, translations[language]);
-	
-	for(auto & s : data.Struct())
-		texts->registerString("map", TextIdentifier(s.first), s.second.String());
+	return data;
 }
 
 CMapHeader CMapHeader::copyWithOwnTextsOnly() const
@@ -247,5 +264,14 @@ std::string mapRegisterLocalizedString(const std::string & modContext, CMapHeade
 {
 	mapHeader.texts->registerString(modContext, UID, localized);
 	mapHeader.translations.Struct()[language].Struct()[UID.get()].String() = localized;
+	return UID.get();
+}
+
+std::string mapRegisterCustomName(CMapHeader & mapHeader, const TextIdentifier & UID, const std::string & name)
+{
+	mapHeader.texts->registerString("map", UID, name);
+	// translations of name from earlier rename, written by older versions, would hide the new name
+	for(auto & language : mapHeader.translations.Struct())
+		language.second.Struct().erase(UID.get());
 	return UID.get();
 }

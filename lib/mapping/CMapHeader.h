@@ -277,7 +277,12 @@ public:
 	/// ownership of it, so the container outlives a map that is torn down while still installed
 	std::shared_ptr<TextLocalizationContainer> texts = std::make_shared<TextLocalizationContainer>();
 
+	/// Registers texts of the preferred language from `translations` into map texts. Gamestate must not use it:
+	/// its texts have to stay identical on server and every client, see createLocalizedTexts
 	void registerMapStrings();
+
+	/// Texts of the preferred language from `translations`, for installing on top of map texts on the rendering side
+	std::shared_ptr<TextLocalizationContainer> createLocalizedTexts() const;
 
 	/// Returns copy of this header for saved games, without triggered events and with only texts
 	/// and translations that the header itself refers to, leaving out texts of objects and events
@@ -338,11 +343,11 @@ public:
 		h & defeatIconIndex;
 		h & disposedHeroes;
 		h & translations;
-		if(!h.saving)
-			registerMapStrings();
 	}
 };
 
 /// wrapper functions to register string into the map and stores its translation
 std::string DLL_LINKAGE mapRegisterLocalizedString(const std::string & modContext, CMapHeader & mapHeader, const TextIdentifier & UID, const std::string & localized);
 std::string DLL_LINKAGE mapRegisterLocalizedString(const std::string & modContext, CMapHeader & mapHeader, const TextIdentifier & UID, const std::string & localized, const std::string & language);
+/// Registers name given to an object during the game. Unlike map texts it has no translations
+std::string DLL_LINKAGE mapRegisterCustomName(CMapHeader & mapHeader, const TextIdentifier & UID, const std::string & name);

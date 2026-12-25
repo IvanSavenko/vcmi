@@ -783,6 +783,8 @@ void CServerHandler::startGameplay(std::shared_ptr<CGameState> gameState)
 	// Campaign overlays of earlier scenarios stay installed, so heroes transferred from
 	// them keep their names in later scenarios
 	gameplayTextOverlays.emplace_back(gameState->getMap().texts);
+	// gamestate texts stay in language of the server, so that they match on every client
+	gameplayTextOverlays.emplace_back(gameState->getMap().createLocalizedTexts());
 	if(si->campState)
 	{
 		gameplayTextOverlays.emplace_back(si->campState->getCampaign().getTexts());

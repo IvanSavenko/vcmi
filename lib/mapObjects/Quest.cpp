@@ -731,7 +731,7 @@ std::string SeerHut::getQuestGiverName() const
 
 void SeerHut::setSeerName(CMap & map, const std::string & newName)
 {
-	seerNameTextID = mapRegisterLocalizedString("map", map, TextIdentifier("map", "seerHut", instanceName, "name"), newName);
+	seerNameTextID = mapRegisterCustomName(map, TextIdentifier("map", "seerHut", instanceName, "name"), newName);
 }
 
 MetaString QuestSource::buildText(PlayerColor player, bool onHover) const

@@ -68,6 +68,7 @@ set(test_SRCS
 		map/CGArtifactRegressionTest.cpp
 		map/HeroMissionCriticalTest.cpp
 		map/MapScriptTest.cpp
+		map/MapHeaderTextsTest.cpp
 		map/MapObjectDrawOrderTest.cpp
 		map/VisitableFromTopTest.cpp
 		map/PlayerFactionsTest.cpp
