@@ -15,6 +15,8 @@
 #include "../serializer/Serializeable.h"
 #include "CompoundMapObjectID.h"
 
+#include <boost/container/flat_set.hpp>
+
 class CBinaryReader;
 class CLegacyConfigParser;
 class JsonNode;
@@ -31,10 +33,18 @@ class DLL_LINKAGE ObjectTemplate : public SerializeableValue
 		BLOCKED = 4
 	};
 
-	/// tiles that are covered by this object, uses EBlockMapBits enum as flags
-	std::vector<std::vector<ui8>> usedTiles;
+	struct Tile
+	{
+		/// uses EBlockMapBits enum as flags
+		ui8 flags = 0;
+		/// see getDrawLayerAt
+		ui8 drawLayer = 0;
+	};
+
+	/// tiles that are covered by this object, row by row starting from bottom-right corner, `width` tiles per row
+	std::vector<Tile> tiles;
 	/// list of terrains on which this object can be placed
-	std::set<TerrainId> allowedTerrains;
+	boost::container::flat_set<TerrainId> allowedTerrains;
 
 	/// or, allow placing object on any terrain
 	bool anyLandTerrain;
@@ -50,9 +60,6 @@ public:
 	si32 printPriority;
 	/// animation file that should be used to display object
 	AnimationPath animationFile;
-
-	/// map editor only animation file
-	AnimationPath editorAnimationFile;
 
 	/// string ID, equals to def base name for h3m files (lower case, no extension) or specified in mod data
 	std::string stringID;
@@ -85,7 +92,10 @@ public:
 	/// Objects drawn at higher layer cover the ones on lower layer: 0 - below everything, 1-254 - regular objects, 255 - above everything
 	ui8 getDrawLayerAt(si32 X, si32 Y) const;
 
-	inline const std::set<int3> & getBlockedOffsets() const
+	/// Animation file to show this object in map editor, empty if editor uses the regular one
+	AnimationPath getEditorAnimationFile() const;
+
+	inline const std::vector<int3> & getBlockedOffsets() const
 	{
 		return blockedOffsets;
 	};
@@ -123,6 +133,8 @@ public:
 
 	CompoundMapObjectID getCompoundID() const;
 
+	void setEditorAnimationFile(const AnimationPath & path);
+
 	ObjectTemplate();
 
 	void readTxt(CLegacyConfigParser & parser, const ISimpleResourceLoader & filesystem);
@@ -134,22 +146,24 @@ public:
 	bool operator==(const ObjectTemplate& ot) const { return (id == ot.id && subid == ot.subid); }
 
 private:
+	/// map editor only animation file, kept out of line since almost no templates have one
+	std::shared_ptr<const AnimationPath> editorAnimationFile;
+
 	ui32 width;
 	ui32 height;
 	bool visitable;
 
-	std::set<int3> blockedOffsets;
+	/// sorted, in the same order as an std::set would keep them
+	std::vector<int3> blockedOffsets;
 	int3 blockMapOffset;
 	int3 visitableOffset;
 	int3 topVisibleOffset;
 
-	/// draw layer of every cell, indexed like usedTiles
-	std::vector<std::vector<ui8>> drawLayers;
+	Tile & tileAt(si32 X, si32 Y);
+	const Tile & tileAt(si32 X, si32 Y) const;
 
 	void recalculate();
 
-	void calculateWidth();
-	void calculateHeight();
 	void calculateVisitable();
 	void calculateBlockedOffsets();
 	void calculateBlockMapOffset();
@@ -158,10 +172,43 @@ private:
 	void calculateDrawLayers();
 
 public:
+	// layout of serialized data is the one of former std::vector<std::vector<ui8>> usedTiles, std::set<TerrainId> allowedTerrains
+	// and plain AnimationPath editorAnimationFile
 	template <typename Handler> void serialize(Handler &h)
 	{
-		h & usedTiles;
-		h & allowedTerrains;
+		if constexpr(Handler::saving)
+		{
+			h & height;
+			for(ui32 y = 0; y < height; ++y)
+			{
+				h & width;
+				for(ui32 x = 0; x < width; ++x)
+					h & tileAt(x, y).flags;
+			}
+			h & static_cast<uint32_t>(allowedTerrains.size());
+			for(const auto & terrain : allowedTerrains)
+				h & terrain;
+		}
+		else
+		{
+			std::vector<std::vector<ui8>> loadedTiles;
+			std::set<TerrainId> loadedTerrains;
+			h & loadedTiles;
+			h & loadedTerrains;
+
+			tiles.clear();
+			width = 0;
+			height = 0;
+			ui32 loadedWidth = 0;
+			for(const auto & row : loadedTiles)
+				loadedWidth = std::max<ui32>(loadedWidth, row.size());
+			setSize(loadedWidth, loadedTiles.size());
+			for(size_t y = 0; y < loadedTiles.size(); ++y)
+				for(size_t x = 0; x < loadedTiles[y].size(); ++x)
+					tileAt(x, y).flags = loadedTiles[y][x];
+			allowedTerrains = boost::container::flat_set<TerrainId>(loadedTerrains.begin(), loadedTerrains.end());
+		}
+
 		h & anyLandTerrain;
 		h & animationFile;
 		h & stringID;
@@ -173,10 +220,16 @@ public:
 			ui8 visitDir = 0;
 			h & visitDir;
 		}
-		h & editorAnimationFile;
 
-		if (!h.saving)
+		if constexpr(Handler::saving)
 		{
+			h & getEditorAnimationFile();
+		}
+		else
+		{
+			AnimationPath loadedEditorAnimation;
+			h & loadedEditorAnimation;
+			setEditorAnimationFile(loadedEditorAnimation);
 			recalculate();
 		}
 	}

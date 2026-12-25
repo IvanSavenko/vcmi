@@ -134,7 +134,7 @@ std::set<int3> CGObjectInstance::getBlockedPos() const
 	return ret;
 }
 
-const std::set<int3> & CGObjectInstance::getBlockedOffsets() const
+const std::vector<int3> & CGObjectInstance::getBlockedOffsets() const
 {
 	return appearance->getBlockedOffsets();
 }

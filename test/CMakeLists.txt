@@ -71,6 +71,7 @@ set(test_SRCS
 		map/MapScriptTest.cpp
 		map/MapHeaderTextsTest.cpp
 		map/MapObjectDrawOrderTest.cpp
+		map/ObjectTemplateSerializationTest.cpp
 		map/VisitableFromTopTest.cpp
 		map/PlayerFactionsTest.cpp
 		map/ScenarioMetadataTest.cpp

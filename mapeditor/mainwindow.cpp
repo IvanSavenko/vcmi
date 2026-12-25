@@ -882,7 +882,8 @@ void EditorMainWindow::addGroupIntoCatalog(const QString & groupName, bool useCu
 			auto templ = templates[templateId];
 
 			//selecting file
-			const AnimationPath & afile = templ->editorAnimationFile.empty() ? templ->animationFile : templ->editorAnimationFile;
+			const AnimationPath editorFile = templ->getEditorAnimationFile();
+			const AnimationPath & afile = editorFile.empty() ? templ->animationFile : editorFile;
 			QPixmap preview = makePreview(afile.getOriginalName());
 
 			//create object to extract name
@@ -895,7 +896,7 @@ void EditorMainWindow::addGroupIntoCatalog(const QString & groupName, bool useCu
 			QJsonObject data{{"id", QJsonValue(ID)},
 							 {"subid", QJsonValue(secondaryID)},
 							 {"template", QJsonValue(templateId)},
-							 {"animationEditor", QString::fromStdString(templ->editorAnimationFile.getOriginalName())},
+							 {"animationEditor", QString::fromStdString(templ->getEditorAnimationFile().getOriginalName())},
 							 {"animation", QString::fromStdString(templ->animationFile.getOriginalName())},
 							 {"preview", jsonFromPixmap(preview)},
 							 {"typeName", QString::fromStdString(factory.getJsonKey())}

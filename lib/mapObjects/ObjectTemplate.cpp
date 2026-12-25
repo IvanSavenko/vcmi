@@ -37,7 +37,7 @@ void ObjectTemplate::afterLoadFixup()
 	if(id == Obj::EVENT)
 	{
 		setSize(1,1);
-		usedTiles[0][0] = VISITABLE | VISIBLE;
+		tileAt(0, 0).flags = VISITABLE | VISIBLE;
 	}
 }
 
@@ -62,7 +62,7 @@ void ObjectTemplate::readTxt(CLegacyConfigParser & parser, const ISimpleResource
 	{
 		for(size_t j = 0; j < 8; j++) // 8 columns
 		{
-			auto & tile = usedTiles[i][j];
+			auto & tile = tileAt(j, i).flags;
 			tile |= VISIBLE; // assume that all tiles are visible
 			if (blockStr[i*8 + j] == '0')
 				tile |= BLOCKED;
@@ -126,7 +126,7 @@ void ObjectTemplate::readMap(CBinaryReader & reader)
 	{
 		for(size_t j = 0; j < 8; j++) // 8 columns
 		{
-			auto & tile = usedTiles[5 - i][7 - j];
+			auto & tile = tileAt(7 - j, 5 - i).flags;
 			tile |= VISIBLE; // assume that all tiles are visible
 			if (((blockMask[i] >> j) & 1 ) == 0)
 				tile |= BLOCKED;
@@ -162,7 +162,7 @@ void ObjectTemplate::readMap(CBinaryReader & reader)
 void ObjectTemplate::readJson(const JsonNode &node, IIdentifierResolver & resolver, const bool withTerrain)
 {
 	animationFile = AnimationPath::fromJson(node["animation"]);
-	editorAnimationFile = AnimationPath::fromJson(node["editorAnimation"]);
+	setEditorAnimationFile(AnimationPath::fromJson(node["editorAnimation"]));
 
 	anyLandTerrain = true;
 	if(withTerrain)
@@ -210,7 +210,7 @@ void ObjectTemplate::readJson(const JsonNode &node, IIdentifierResolver & resolv
 	{
 		const std::string & line = mask[i].String();
 		for(size_t j = 0; j < line.size(); j++)
-			usedTiles[mask.size() - 1 - i][line.size() - 1 - j] = charToTile(line[j]);
+			tileAt(line.size() - 1 - j, mask.size() - 1 - i).flags = charToTile(line[j]);
 	}
 
 	printPriority = static_cast<si32>(node["zIndex"].Float());
@@ -222,7 +222,7 @@ void ObjectTemplate::readJson(const JsonNode &node, IIdentifierResolver & resolv
 void ObjectTemplate::writeJson(JsonNode & node, const bool withTerrain) const
 {
 	node["animation"].String() = animationFile.getOriginalName();
-	node["editorAnimation"].String() = editorAnimationFile.getOriginalName();
+	node["editorAnimation"].String() = getEditorAnimationFile().getOriginalName();
 
 
 	if(withTerrain)
@@ -276,7 +276,7 @@ void ObjectTemplate::writeJson(JsonNode & node, const bool withTerrain) const
 		std::string line;
 		line.resize(width);
 		for(size_t j=0; j < width; j++)
-			line[j] = tileToChar(usedTiles[height - 1 - i][width - 1 - j]);
+			line[j] = tileToChar(tileAt(width - 1 - j, height - 1 - i).flags);
 		mask.emplace_back(line);
 	}
 
@@ -284,42 +284,45 @@ void ObjectTemplate::writeJson(JsonNode & node, const bool withTerrain) const
 		node["zIndex"].Float() = printPriority;
 }
 
-void ObjectTemplate::calculateWidth()
+void ObjectTemplate::setSize(ui32 newWidth, ui32 newHeight)
 {
-	//TODO: Use 2D array
-	for(const auto& row : usedTiles) //copy is expensive
-	{
-		width = std::max<ui32>(width, static_cast<ui32>(row.size()));
-	}
+	// content of the overlapping part is kept
+	std::vector<Tile> resized(newWidth * newHeight);
+	for(ui32 y = 0; y < std::min(height, newHeight); ++y)
+		for(ui32 x = 0; x < std::min(width, newWidth); ++x)
+			resized[y * newWidth + x] = tileAt(x, y);
+
+	tiles = std::move(resized);
+	width = newWidth;
+	height = newHeight;
 }
 
-void ObjectTemplate::calculateHeight()
+ObjectTemplate::Tile & ObjectTemplate::tileAt(si32 X, si32 Y)
 {
-	//TODO: Use 2D array
-	height = static_cast<ui32>(usedTiles.size());
+	return tiles[Y * width + X];
 }
 
-void ObjectTemplate::setSize(ui32 width, ui32 height)
+const ObjectTemplate::Tile & ObjectTemplate::tileAt(si32 X, si32 Y) const
 {
-	usedTiles.resize(height);
-	for(auto & line : usedTiles)
-		line.resize(width, 0);
+	return tiles[Y * width + X];
+}
+
+AnimationPath ObjectTemplate::getEditorAnimationFile() const
+{
+	return editorAnimationFile ? *editorAnimationFile : AnimationPath();
+}
+
+void ObjectTemplate::setEditorAnimationFile(const AnimationPath & path)
+{
+	if(path.empty())
+		editorAnimationFile.reset();
+	else
+		editorAnimationFile = std::make_shared<const AnimationPath>(path);
 }
 
 void ObjectTemplate::calculateVisitable()
 {
-	for(auto& line : usedTiles)
-	{
-		for(auto& tile : line)
-		{
-			if (tile & VISITABLE)
-			{
-				visitable = true;
-				return;
-			}
-		}
-	}
-	visitable = false;
+	visitable = std::any_of(tiles.begin(), tiles.end(), [](const Tile & tile){ return tile.flags & VISITABLE; });
 }
 
 bool ObjectTemplate::isWithin(si32 X, si32 Y) const
@@ -331,24 +334,24 @@ bool ObjectTemplate::isWithin(si32 X, si32 Y) const
 
 bool ObjectTemplate::isVisitableAt(si32 X, si32 Y) const
 {
-	return isWithin(X, Y) && usedTiles[Y][X] & VISITABLE;
+	return isWithin(X, Y) && tileAt(X, Y).flags & VISITABLE;
 }
 
 bool ObjectTemplate::isVisibleAt(si32 X, si32 Y) const
 {
-	return isWithin(X, Y) && usedTiles[Y][X] & VISIBLE;
+	return isWithin(X, Y) && tileAt(X, Y).flags & VISIBLE;
 }
 
 bool ObjectTemplate::isBlockedAt(si32 X, si32 Y) const
 {
-	return isWithin(X, Y) && usedTiles[Y][X] & BLOCKED;
+	return isWithin(X, Y) && tileAt(X, Y).flags & BLOCKED;
 }
 
 ui8 ObjectTemplate::getDrawLayerAt(si32 X, si32 Y) const
 {
-	if(X < 0 || Y < 0 || Y >= static_cast<si32>(drawLayers.size()) || X >= static_cast<si32>(drawLayers[Y].size()))
+	if(!isWithin(X, Y))
 		return 0;
-	return drawLayers[Y][X];
+	return tileAt(X, Y).drawLayer;
 }
 
 void ObjectTemplate::calculateDrawLayers()
@@ -356,13 +359,11 @@ void ObjectTemplate::calculateDrawLayers()
 	const int width = static_cast<int>(getWidth());
 	const int height = static_cast<int>(getHeight());
 
-	drawLayers.assign(height, std::vector<ui8>(width, 0));
-
 	// objects with print priority stay out of the layers - positive is drawn below everything else, negative above
 	if(printPriority != 0)
 	{
-		if(printPriority < 0)
-			drawLayers.assign(height, std::vector<ui8>(width, 255));
+		for(auto & tile : tiles)
+			tile.drawLayer = printPriority < 0 ? 255 : 0;
 		return;
 	}
 
@@ -377,9 +378,9 @@ void ObjectTemplate::calculateDrawLayers()
 				layer = 1;
 
 			if(x > 0 && !isBlockedAt(x, y) && isBlockedAt(x - 1, y))
-				layer = drawLayers[y][x - 1];
+				layer = tileAt(x - 1, y).drawLayer;
 
-			drawLayers[y][x] = layer;
+			tileAt(x, y).drawLayer = layer;
 
 			if(layer < 254)
 				++layer;
@@ -395,9 +396,10 @@ void ObjectTemplate::calculateBlockedOffsets()
 		for(int h = 0; h < static_cast<int>(getHeight()); ++h)
 		{
 			if (isBlockedAt(w, h))
-				blockedOffsets.insert(int3(-w, -h, 0));
+				blockedOffsets.emplace_back(-w, -h, 0);
 		}
 	}
+	std::sort(blockedOffsets.begin(), blockedOffsets.end());
 }
 
 void ObjectTemplate::calculateBlockMapOffset()
@@ -490,8 +492,6 @@ CompoundMapObjectID ObjectTemplate::getCompoundID() const
 
 void ObjectTemplate::recalculate()
 {
-	calculateWidth();
-	calculateHeight();
 	calculateVisitable();
 	//The lines below use width and height
 	calculateBlockedOffsets();

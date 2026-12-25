@@ -90,7 +90,7 @@ public:
 	virtual std::string getVisitScriptHandler() const { return {}; }
 
 	std::set<int3> getBlockedPos() const; //returns set of positions blocked by this object
-	const std::set<int3> & getBlockedOffsets() const; //returns set of relative positions blocked by this object
+	const std::vector<int3> & getBlockedOffsets() const; //returns sorted relative positions blocked by this object
 
 	/// returns true if object is visitable
 	bool isVisitable() const;
