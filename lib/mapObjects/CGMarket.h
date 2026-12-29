@@ -43,7 +43,7 @@ class DLL_LINKAGE CGBlackMarket : public CGMarket
 public:
 	using CGMarket::CGMarket;
 
-	std::vector<ArtifactID> artifacts; //available artifacts
+	std::vector<ArtifactID> artifacts; //available artifacts. Before start of the game - stock defined by map, NONE for random artifact
 
 	void onHeroVisit(IGameEventCallback & gameEvents, const CGHeroInstance * h) const override;
 	void newTurn(IGameEventCallback & gameEvents, IGameRandomizer & gameRandomizer) const override; //reset artifacts for black market every month
@@ -56,6 +56,9 @@ public:
 		h & static_cast<CGMarket&>(*this);
 		h & artifacts;
 	}
+
+protected:
+	void serializeJsonOptions(JsonSerializeFormat & handler) override;
 };
 
 class DLL_LINKAGE CGUniversity : public CGMarket
