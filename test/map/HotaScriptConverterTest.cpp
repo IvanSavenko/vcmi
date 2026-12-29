@@ -130,3 +130,19 @@ TEST_F(HotaScriptConverterTest, countsScrollsWithSpecifiedSpell)
 	EXPECT_THAT(convertAction(giveExperience(ArtifactID::SPELL_SCROLL)), ::testing::HasSubstr(R"(hero:ownedScrolls(LIBRARY:getSpellByName("core:summonBoat")))"));
 	EXPECT_THAT(convertAction(giveExperience(ArtifactID(7))), ::testing::HasSubstr(R"(hero:ownedArtifacts(LIBRARY:getArtifactByName("core:centaurAxe")))"));
 }
+
+TEST_F(HotaScriptConverterTest, executesOnlySelectedEvent)
+{
+	const auto executeEvent = [](int eventID)
+	{
+		return [eventID](TinyH3M::TinyH3MWriter & writer)
+		{
+			writer.writeInt32(24); // HotaScriptActions::EXECUTE_EVENT
+			writer.writeInt32(0); // hero events
+			writer.writeInt32(eventID);
+		};
+	};
+
+	EXPECT_THAT(convertAction(executeEvent(5)), ::testing::HasSubstr("\tMap:heroEvents_5("));
+	EXPECT_THAT(convertAction(executeEvent(-1)), ::testing::Not(::testing::HasSubstr("\tMap:"))) << "no event selected in the editor";
+}
