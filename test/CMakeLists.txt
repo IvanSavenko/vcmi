@@ -184,6 +184,7 @@ set(test_SRCS
 		server/battles/TransmutationTest.cpp
 		server/activities/ActivityProcessorTest.cpp
 		mapObjects/CGCreatureJoiningTest.cpp
+		mapObjects/CGCreatureSizeTest.cpp
 		server/ArmyManagementTest.cpp
 		server/NeutralTownEventsTest.cpp
 		server/TavernRecruitmentTest.cpp
