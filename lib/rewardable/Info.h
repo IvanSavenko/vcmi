@@ -47,6 +47,8 @@ class DLL_LINKAGE Info : public IObjectInfo
 	void configureReward(Rewardable::Configuration & object, IGameRandomizer & gameRandomizer, IGameInfoCallback * cb, Rewardable::Reward & info, const JsonNode & source, const TextIdentifier & textIdentifier) const;
 	/// Applies map-defined presence of upgraded stack: either no stack, or exactly one of the stacks that may be upgraded
 	JsonNode configureGuards(const Rewardable::Configuration & object, IGameRandomizer & gameRandomizer, const JsonNode & guards) const;
+	/// Replaces random artifacts with fixed ones from map file
+	JsonNode configureArtifacts(const Rewardable::Configuration & object, const JsonNode & artifacts) const;
 	void configureResetInfo(Rewardable::Configuration & object, IGameRandomizer & gameRandomizer, Rewardable::ResetInfo & info, const JsonNode & source) const;
 public:
 	const JsonNode & getParameters() const;
