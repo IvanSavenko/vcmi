@@ -1233,8 +1233,7 @@ void CMapLoaderH3M::readBoxHotaContent(CGPandoraBox * object, const int3 & mapPo
 
 	if(features.levelHOTA6)
 	{
-		int32_t allowedDifficultiesMask = reader->readInt32Checked(1, 31);
-		object->presentOnDifficulties = MapDifficultySet(allowedDifficultiesMask);
+		object->presentOnDifficulties = reader->readDifficulties32();
 	}
 
 	if (features.levelHOTA9)
@@ -2841,8 +2840,7 @@ EQuestMission CMapLoaderH3M::readQuest(Quest & quest, const int3 & position, con
 			if(missionSubID == 2)
 			{
 				missionId = EQuestMission::HOTA_GAME_DIFFICULTY;
-				int32_t difficultyMask = reader->readInt32Checked(1, 31);
-				quest.mission.allowedDifficulties = MapDifficultySet(static_cast<uint8_t>(difficultyMask));
+				quest.mission.allowedDifficulties = reader->readDifficulties32();
 				break;
 			}
 			if(missionSubID == 3)
@@ -3081,8 +3079,7 @@ void CMapLoaderH3M::readEventCommon(CMapEvent & event, const TextIdentifier & me
 
 	if (features.levelHOTA7)
 	{
-		int32_t affectedDifficulties = reader->readInt32Checked(1, 31);
-		event.affectedDifficulties = MapDifficultySet(affectedDifficulties);
+		event.affectedDifficulties = reader->readDifficulties32();
 	}
 
 	if(features.levelHOTA9)
