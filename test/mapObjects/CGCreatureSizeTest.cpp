@@ -56,6 +56,16 @@ TEST_F(CGCreatureSizeTest, sizeIsDefinedByValueOfGuardedObjects)
 	EXPECT_EQ(pikemenCount(), 11750 / pikeman.toCreature()->getAIValue());
 }
 
+TEST_F(CGCreatureSizeTest, guardStrengthDependsOnMonsterStrength)
+{
+	EXPECT_EQ(CGCreature::getGuardStrength(10000, 0), 3750 + 1250);
+	EXPECT_EQ(CGCreature::getGuardStrength(10000, 1), 6375 + 1875);
+	EXPECT_EQ(CGCreature::getGuardStrength(10000, 2), 9000 + 2500);
+	EXPECT_EQ(CGCreature::getGuardStrength(10000, 3), 14250 + 5000);
+	EXPECT_EQ(CGCreature::getGuardStrength(10000, 4), 15000 + 7500);
+	EXPECT_EQ(CGCreature::getGuardStrength(2000, 0), 0) << "low value needs no guards";
+}
+
 TEST_F(CGCreatureSizeTest, lowGuardedValueStillCreatesMonster)
 {
 	startWithPikemen(0, 500);
