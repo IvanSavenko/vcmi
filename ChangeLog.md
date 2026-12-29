@@ -266,6 +266,7 @@
 * Visiting allied hero standing in town gates now open exchange window instead of town window
 * Fixed several cases in which it was possible to perform illegal unit transfer such as take units from an ally during exchange
 * Random artifacts on maps that ban all artifacts of a specific class will now correctly roll an artifact of another class instead of the Grail
+* Random artifacts no longer repeat artifacts placed by map author, unless there are no other artifacts of this class left, same as in H3
 * General hero speed specialties no longer affect adventure map movement
 * Fixed bug where charged artifacts charges were not restored on restarting a combat
 
