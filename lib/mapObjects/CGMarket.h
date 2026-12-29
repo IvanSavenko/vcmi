@@ -68,7 +68,7 @@ public:
 
 	std::string getSpeechTranslated() const;
 
-	std::vector<TradeItemBuy> skills; //available skills
+	std::vector<TradeItemBuy> skills; //available skills. Before start of the game - skills selected by map, from which offer is rolled
 
 	std::vector<TradeItemBuy> availableItemsIds(EMarketMode mode) const override;
 	void onHeroVisit(IGameEventCallback & gameEvents, const CGHeroInstance * h) const override; //open window
@@ -80,4 +80,7 @@ public:
 		h & static_cast<CGMarket&>(*this);
 		h & skills;
 	}
+
+protected:
+	void serializeJsonOptions(JsonSerializeFormat & handler) override;
 };

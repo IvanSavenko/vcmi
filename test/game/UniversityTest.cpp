@@ -20,10 +20,12 @@
 class UniversityTest : public GameStateTest
 {
 protected:
-	std::vector<SecondarySkill> rollUniversitySkills(GameRandomizer & randomizer)
+	std::vector<SecondarySkill> rollUniversitySkills(GameRandomizer & randomizer, const std::vector<SecondarySkill> & mapPool = {})
 	{
 		auto & handler = LIBRARY->objtypeh->getHandlerFor(Obj::UNIVERSITY, 0);
 		auto object = handler.create(gameState.get(), nullptr);
+		for(const auto & skill : mapPool)
+			dynamic_cast<CGUniversity &>(*object).skills.push_back(skill);
 		handler.configureObject(object.get(), randomizer);
 
 		std::vector<SecondarySkill> result;
@@ -62,4 +64,25 @@ TEST_F(UniversityTest, offersFewerSkillsWhenMapAllowsTooFew)
 
 	EXPECT_EQ(skills.size(), offerable.size());
 	EXPECT_EQ(offered, offerable);
+}
+
+TEST_F(UniversityTest, offersSkillsFromPoolSetByMap)
+{
+	startTestGame();
+
+	const std::vector<SecondarySkill> pool = {SecondarySkill::WISDOM, SecondarySkill::LOGISTICS, SecondarySkill::LEADERSHIP, SecondarySkill::ARCHERY, SecondarySkill::NECROMANCY};
+
+	GameRandomizer randomizer(*gameState);
+	for(int i = 0; i < 20; ++i)
+	{
+		const auto skills = rollUniversitySkills(randomizer, pool);
+		const std::set<SecondarySkill> uniqueSkills(skills.begin(), skills.end());
+		EXPECT_EQ(skills.size(), 4u) << "roll " << i;
+		EXPECT_EQ(uniqueSkills.size(), skills.size()) << "roll " << i;
+		for(const auto & skill : skills)
+			EXPECT_TRUE(vstd::contains(pool, skill)) << "roll " << i;
+	}
+
+	const std::vector<SecondarySkill> smallPool = {SecondarySkill::WISDOM, SecondarySkill::LOGISTICS};
+	EXPECT_EQ(rollUniversitySkills(randomizer, smallPool).size(), smallPool.size());
 }

@@ -199,6 +199,18 @@ std::vector<Component> CGBlackMarket::getPopupComponents(PlayerColor player) con
 	return result;
 }
 
+void CGUniversity::serializeJsonOptions(JsonSerializeFormat & handler)
+{
+	CGMarket::serializeJsonOptions(handler);
+
+	std::set<SecondarySkill> selectedSkills;
+	for(const auto & skill : skills)
+		selectedSkills.insert(skill.as<SecondarySkill>());
+
+	handler.serializeIdArray("skills", selectedSkills);
+	skills.assign(selectedSkills.begin(), selectedSkills.end());
+}
+
 std::vector<TradeItemBuy> CGUniversity::availableItemsIds(EMarketMode mode) const
 {
 	switch (mode)

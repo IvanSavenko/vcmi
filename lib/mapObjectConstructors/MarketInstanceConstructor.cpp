@@ -11,12 +11,15 @@
 #include "MarketInstanceConstructor.h"
 
 #include "../GameLibrary.h"
+#include "../callback/IGameRandomizer.h"
 #include "../constants/StringConstants.h"
 #include "../json/JsonRandom.h"
 #include "../json/JsonUtils.h"
 #include "../modding/LibraryLoadContext.h"
 #include "../texts/CGeneralTextHandler.h"
 #include "../texts/TextIdentifier.h"
+
+#include <vstd/RNG.h>
 
 void MarketInstanceConstructor::initTypeData(LibraryLoadContext & context, const JsonNode & input)
 {
@@ -108,10 +111,41 @@ void MarketInstanceConstructor::randomizeObject(CGMarket * object, IGameRandomiz
 	JsonRandom randomizer(object->cb, gameRandomizer);
 	JsonRandom::Variables emptyVariables;
 
-	if(auto * university = dynamic_cast<CGUniversity *>(object))
+	auto * university = dynamic_cast<CGUniversity *>(object);
+	if(!university)
+		return;
+
+	// non-empty skills at this point is the list from map file
+	if(university->skills.empty())
 	{
 		for(const auto & skill : randomizer.loadSecondaries(predefinedOffer, emptyVariables))
 			university->skills.push_back(skill.first);
+		return;
+	}
+
+	std::vector<SecondarySkill> pool;
+	for(const auto & skill : university->skills)
+		pool.push_back(skill.as<SecondarySkill>());
+	university->skills.clear();
+
+	// HotA always offers fixed skills, such as Navigation of Seafaring Academy, and rolls remaining ones only from list set by map.
+	// List may include skills that are otherwise banned on this map
+	for(const auto & entry : predefinedOffer.Vector())
+	{
+		if(!entry.isString())
+			continue;
+		SecondarySkill skill = randomizer.loadSecondary(entry, emptyVariables);
+		university->skills.push_back(skill);
+		vstd::erase(pool, skill);
+	}
+
+	for(const auto & entry : predefinedOffer.Vector())
+	{
+		if(entry.isString() || pool.empty())
+			continue;
+		auto picked = RandomGeneratorUtil::nextItem(pool, gameRandomizer.getDefault());
+		university->skills.push_back(*picked);
+		pool.erase(picked);
 	}
 }
 
