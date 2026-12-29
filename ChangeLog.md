@@ -38,6 +38,12 @@
 * Added support for town events that affect neutral towns on HotA maps
 * Added support for building or banning faction-specific buildings in towns on HotA maps
 * Added support for banning assembly of specific combined artifacts on HotA maps
+* Added support for artifact pickup conditions - payment, secondary skill or guards - on HotA maps
+* Added support for fixed artifacts and presence of upgraded stack in creature banks on HotA maps
+* Added support for Black Market, University and Seafaring Academy with offer defined by HotA map
+* Added support for wandering monsters with size based on value of guarded objects on HotA maps
+* Added support for starting army and artifacts of hero placeholders on HotA maps
+* Added support for banning hero recruitment for a specific player on HotA maps
 * Implemented list of allowed difficulties on HotA maps
 * Implemented option to disable hiring of defeated heroes on HotA maps
 * Implemented wandering monster join percentage configuration on HotA .h3m maps
