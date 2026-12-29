@@ -68,6 +68,14 @@ void HeroInstanceProxy::registerMethods(MethodRegistrar & R)
 		{{"artifact", "Artifact, as returned by Services:getArtifactByName."}},
 		{"Number of copies of that artifact the hero carries."},
 		"Returns how many copies of the given artifact the hero owns, counting both equipped slots and the backpack.");
+	R.function<&HeroInstanceProxy::hasScroll>("hasScroll",
+		{{"spell", "Spell written on the scroll, as returned by Services:getSpellByName."}},
+		{"True if the hero owns a scroll with the spell."},
+		"Returns whether the hero owns a spell scroll with the given spell, either equipped or in the backpack.");
+	R.function<&HeroInstanceProxy::ownedScrolls>("ownedScrolls",
+		{{"spell", "Spell written on the scroll, as returned by Services:getSpellByName."}},
+		{"Number of scrolls with that spell the hero carries."},
+		"Returns how many spell scrolls with the given spell the hero owns, counting both equipped slots and the backpack.");
 	R.function<&HeroInstanceProxy::creatureCountInArmy>("creatureCountInArmy",
 		{{"creature", "Creature JSON key."}},
 		{"Total number of that creature across the hero's army."},
@@ -124,6 +132,22 @@ int HeroInstanceProxy::ownedArtifacts(const CGHeroInstance & hero, const Artifac
 		if(slot.getArt() && slot.getArt()->getTypeId() == artifact.getId())
 			++total;
 	return total;
+}
+
+bool HeroInstanceProxy::hasScroll(const CGHeroInstance & hero, const spells::Spell & spell)
+{
+	return hero.hasScroll(spell.getId(), false);
+}
+
+int HeroInstanceProxy::ownedScrolls(const CGHeroInstance & hero, const spells::Spell & spell)
+{
+	const auto isMatchingScroll = [&spell](const ArtSlotInfo & slot)
+	{
+		return slot.getArt() && slot.getArt()->isScroll() && slot.getArt()->getScrollSpellID() == spell.getId();
+	};
+
+	return std::ranges::count_if(hero.artifactsWorn | std::views::values, isMatchingScroll)
+		+ std::ranges::count_if(hero.artifactsInBackpack, isMatchingScroll);
 }
 
 int HeroInstanceProxy::creatureCountInArmy(const CGHeroInstance & hero, CreatureID creature)

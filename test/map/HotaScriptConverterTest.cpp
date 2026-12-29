@@ -80,3 +80,53 @@ TEST_F(HotaScriptConverterTest, givesScroll)
 {
 	EXPECT_THAT(convertAction(artifactAction(false, ArtifactID::SPELL_SCROLL, 0)), ::testing::HasSubstr(R"(server:grantScroll(hero, LIBRARY:getSpellByName("core:summonBoat")))"));
 }
+
+TEST_F(HotaScriptConverterTest, takesOnlyScrollWithSpecifiedSpell)
+{
+	EXPECT_THAT(convertAction(artifactAction(true, ArtifactID::SPELL_SCROLL, 0)), ::testing::HasSubstr(R"(server:takeScroll(hero, LIBRARY:getSpellByName("core:summonBoat")))"));
+	EXPECT_THAT(convertAction(artifactAction(true, ArtifactID(7), 0)), ::testing::HasSubstr(R"(server:takeArtifact(hero, LIBRARY:getArtifactByName("core:centaurAxe")))"));
+}
+
+TEST_F(HotaScriptConverterTest, checksSpellOfScroll)
+{
+	const auto conditional = [](ArtifactID artifact)
+	{
+		return [artifact](TinyH3M::TinyH3MWriter & writer)
+		{
+			writer.writeInt32(13); // HotaScriptActions::CONDITIONAL
+			writer.writeBool(true);
+			writer.writeInt32(7); // HotaScriptCondition::HAS_ARTIFACT
+			writer.writeInt32(artifact.getNum());
+			writer.writeInt32(0);
+			for(int branch = 0; branch < 2; ++branch)
+			{
+				writer.writeInt32(1); // block marker
+				writer.writeInt8(0);
+				writer.writeInt32(0); // no actions
+			}
+		};
+	};
+
+	EXPECT_THAT(convertAction(conditional(ArtifactID::SPELL_SCROLL)), ::testing::HasSubstr(R"(if hero:hasScroll(LIBRARY:getSpellByName("core:summonBoat")) then)"));
+	EXPECT_THAT(convertAction(conditional(ArtifactID(7))), ::testing::HasSubstr(R"(if hero:hasArtifact(LIBRARY:getArtifactByName("core:centaurAxe")) then)"));
+}
+
+TEST_F(HotaScriptConverterTest, countsScrollsWithSpecifiedSpell)
+{
+	const auto giveExperience = [](ArtifactID artifact)
+	{
+		return [artifact](TinyH3M::TinyH3MWriter & writer)
+		{
+			writer.writeInt32(16); // HotaScriptActions::EXPERIENCE
+			writer.writeBool(true); // amount is not a constant
+			writer.writeBool(true);
+			writer.writeInt32(17); // HotaScriptExpression::HERO_OWNED_ARTIFACTS
+			writer.writeInt32(artifact.getNum());
+			writer.writeInt32(0);
+			writer.writeBool(true); // show message
+		};
+	};
+
+	EXPECT_THAT(convertAction(giveExperience(ArtifactID::SPELL_SCROLL)), ::testing::HasSubstr(R"(hero:ownedScrolls(LIBRARY:getSpellByName("core:summonBoat")))"));
+	EXPECT_THAT(convertAction(giveExperience(ArtifactID(7))), ::testing::HasSubstr(R"(hero:ownedArtifacts(LIBRARY:getArtifactByName("core:centaurAxe")))"));
+}

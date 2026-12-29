@@ -247,6 +247,27 @@ end
 
 return Map
 )lua";
+
+/// Takes one Magic Arrow scroll and reports, as resources, what is left.
+constexpr auto SCROLLS_SCRIPT = R"lua(
+local Map = {}
+
+function Map:onVisit(game, server, object, hero)
+	local arrow = LIBRARY:getSpellByName("core:magicArrow")
+	local fireball = LIBRARY:getSpellByName("core:fireball")
+	local slow = LIBRARY:getSpellByName("core:slow")
+
+	server:takeScroll(hero, arrow)
+	server:takeScroll(hero, slow) -- hero has no such scroll
+
+	if hero:hasScroll(fireball) and hero:hasScroll(arrow) and not hero:hasScroll(slow) then
+		server:giveResource(hero:getOwner(), LIBRARY:getResourceByName("gold"), 100)
+	end
+	server:giveResource(hero:getOwner(), LIBRARY:getResourceByName("gems"), hero:ownedScrolls(arrow))
+end
+
+return Map
+)lua";
 }
 
 class MapScriptTest : public TinyMapGameTest
@@ -568,6 +589,31 @@ void placeHeroInTown(CGHeroInstance & hero, CGTownInstance & town)
 {
 	hero.setAnchorPos(hero.convertFromVisitablePos(town.visitablePos()));
 }
+}
+
+TEST_F(MapScriptTest, scrollsAreDistinguishedBySpell)
+{
+	auto builder = baseMap(EMapFormat::SOD, SCROLLS_SCRIPT);
+	builder.pandora({10, 10, 0});
+
+	startWithMap(builder);
+
+	auto * dispatcher = gameState()->getMapEventDispatcher();
+	CGPandoraBox * pandora = findFirst<CGPandoraBox>();
+	CGHeroInstance * hero = findFirst<CGHeroInstance>();
+	ASSERT_NE(dispatcher, nullptr);
+	ASSERT_NE(pandora, nullptr);
+	ASSERT_NE(hero, nullptr);
+
+	const int baseGold = gold();
+	const int baseGems = gems();
+	for(const SpellID spell : {SpellID::FIREBALL, SpellID::MAGIC_ARROW, SpellID::MAGIC_ARROW})
+		gameState()->giveHeroArtifact(hero, ArtifactID::SPELL_SCROLL, spell);
+
+	dispatcher->onObjectVisit(*gameEventCallback, "onVisit", pandora, hero);
+
+	EXPECT_EQ(gold(), baseGold + 100);
+	EXPECT_EQ(gems(), baseGems + 1) << "one of two scrolls with the same spell is taken";
 }
 
 TEST_F(MapScriptTest, grantCreaturesJoinsArmyWithRoom)

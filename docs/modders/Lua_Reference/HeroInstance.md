@@ -114,6 +114,22 @@ Returns how many copies of the given artifact the hero owns, counting both equip
 
 - returns `integer` — Number of copies of that artifact the hero carries.
 
+### hasScroll
+
+Returns whether the hero owns a spell scroll with the given spell, either equipped or in the backpack.
+
+- param `spell`: [`Spell`](Spell.md) — Spell written on the scroll, as returned by Services:getSpellByName.
+
+- returns `boolean` — True if the hero owns a scroll with the spell.
+
+### ownedScrolls
+
+Returns how many spell scrolls with the given spell the hero owns, counting both equipped slots and the backpack.
+
+- param `spell`: [`Spell`](Spell.md) — Spell written on the scroll, as returned by Services:getSpellByName.
+
+- returns `integer` — Number of scrolls with that spell the hero carries.
+
 ### creatureCountInArmy
 
 Returns how many creatures of the given type are in the hero's army across all unit stacks.

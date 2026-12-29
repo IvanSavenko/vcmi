@@ -133,6 +133,11 @@ function AdventureServer:grantScroll(hero, spell) end
 ---@param artifact Artifact # Artifact to remove, as returned by Services:getArtifactByName.
 function AdventureServer:takeArtifact(hero, artifact) end
 
+---Removes one spell scroll with the given spell from a hero, whether it is equipped or sitting in the backpack. Does nothing if the hero does not own such a scroll.
+---@param hero HeroInstance # Hero that loses the scroll.
+---@param spell Spell # Spell written on the scroll, as returned by Services:getSpellByName.
+function AdventureServer:takeScroll(hero, spell) end
+
 ---Adds creatures to a hero's army.
 ---@param hero HeroInstance # Hero whose army grows.
 ---@param creature Creature # Creature to add, as returned by Services:getCreatureByName.
@@ -1641,6 +1646,16 @@ function HeroInstance:hasArtifact(artifact) end
 ---@param artifact Artifact # Artifact, as returned by Services:getArtifactByName.
 ---@return integer # Number of copies of that artifact the hero carries.
 function HeroInstance:ownedArtifacts(artifact) end
+
+---Returns whether the hero owns a spell scroll with the given spell, either equipped or in the backpack.
+---@param spell Spell # Spell written on the scroll, as returned by Services:getSpellByName.
+---@return boolean # True if the hero owns a scroll with the spell.
+function HeroInstance:hasScroll(spell) end
+
+---Returns how many spell scrolls with the given spell the hero owns, counting both equipped slots and the backpack.
+---@param spell Spell # Spell written on the scroll, as returned by Services:getSpellByName.
+---@return integer # Number of scrolls with that spell the hero carries.
+function HeroInstance:ownedScrolls(spell) end
 
 ---Returns how many creatures of the given type are in the hero's army across all unit stacks.
 ---@param creature integer # Creature JSON key.

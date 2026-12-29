@@ -875,12 +875,11 @@ std::string HotaScriptConverter::loadActions(int indent)
 				ArtifactID artifact = reader.readArtifact32();
 				SpellID scrollSpell = reader.readSpell32();
 				reader.readBool(); // showMessage flag - always shown by the granting call
-				if(take)
-					result += heroStatement(pad, "server:takeArtifact(hero, " + entityRef("getArtifactByName", artifact) + ")");
-				else if(artifact == ArtifactID::SPELL_SCROLL) // spell may be set to 0 for other artifacts
-					result += heroStatement(pad, "server:grantScroll(hero, " + entityRef("getSpellByName", scrollSpell) + ")");
+				const std::string method = std::string("server:") + (take ? "take" : "grant");
+				if(artifact == ArtifactID::SPELL_SCROLL) // spell may be set to 0 for other artifacts
+					result += heroStatement(pad, method + "Scroll(hero, " + entityRef("getSpellByName", scrollSpell) + ")");
 				else
-					result += heroStatement(pad, "server:grantArtifact(hero, " + entityRef("getArtifactByName", artifact) + ")");
+					result += heroStatement(pad, method + "Artifact(hero, " + entityRef("getArtifactByName", artifact) + ")");
 				break;
 			}
 			case HotaScriptActions::WAR_MACHINE:
@@ -1172,7 +1171,9 @@ std::string HotaScriptConverter::loadConditionInternal()
 		case HotaScriptCondition::HAS_ARTIFACT:
 		{
 			ArtifactID artifact = reader.readArtifact32();
-			reader.readSpell32(); // scroll spell - carried in a separate slot, not needed for the check
+			SpellID scrollSpell = reader.readSpell32();
+			if(artifact == ArtifactID::SPELL_SCROLL)
+				return heroCondition("hero:hasScroll(" + entityRef("getSpellByName", scrollSpell) + ")");
 			return heroCondition("hero:hasArtifact(" + entityRef("getArtifactByName", artifact) + ")");
 		}
 		case HotaScriptCondition::CURRENT_PLAYER:
@@ -1313,7 +1314,9 @@ std::string HotaScriptConverter::loadExpressionInternal()
 		case HotaScriptExpression::HERO_OWNED_ARTIFACTS:
 		{
 			ArtifactID artifact = reader.readArtifact32();
-			reader.readSpell32(); // scroll spell slot, unused for the count
+			SpellID scrollSpell = reader.readSpell32();
+			if(artifact == ArtifactID::SPELL_SCROLL)
+				return heroValue("hero:ownedScrolls(" + entityRef("getSpellByName", scrollSpell) + ")");
 			return heroValue("hero:ownedArtifacts(" + entityRef("getArtifactByName", artifact) + ")");
 		}
 		default:
