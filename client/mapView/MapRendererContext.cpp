@@ -32,7 +32,7 @@
 #include "../../lib/spells/adventure/AdventureSpellEffect.h"
 #include "../../lib/spells/CSpell.h"
 
-static std::string getAiHeroRoleDebugText(const MapRendererBaseContext::MapObjectsList & objects, const MapRendererBaseContext & context)
+static std::string getAiHeroRoleDebugText(const TileObjectsList & objects, const MapRendererBaseContext & context)
 {
 	if(!GAME->server().client)
 		return {};

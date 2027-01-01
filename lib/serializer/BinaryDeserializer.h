@@ -205,6 +205,15 @@ private:
 			load( data[i]);
 	}
 
+	template<typename T, typename Options>
+	void load(boost::container::vector<T, void, Options> & data)
+	{
+		uint32_t length = readAndCheckLength();
+		data.resize(length);
+		for(uint32_t i = 0; i < length; i++)
+			load(data[i]);
+	}
+
 	template <typename T, size_t N>
 	void load(boost::container::small_vector<T, N>& data)
 	{

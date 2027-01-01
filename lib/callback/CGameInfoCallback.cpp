@@ -236,7 +236,7 @@ bool CGameInfoCallback::getTownInfo(const CGObjectInstance * town, InfoAboutTown
 int3 CGameInfoCallback::guardingCreaturePosition (int3 pos) const
 {
 	THROW_IF(!isVisible(pos), "Tile is not visible!");
-	return gameState().getMap().guardingCreaturePositions[pos];
+	return gameState().getMap().getGuardPosition(pos);
 }
 
 std::vector<const CGObjectInstance*> CGameInfoCallback::getGuardingCreatures (int3 pos) const

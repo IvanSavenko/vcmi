@@ -112,6 +112,8 @@ public:
 	bool canMoveBetween(const int3 &src, const int3 &dst) const;
 	bool checkForVisitableDir(const int3 & src, const TerrainTile * pom, const int3 & dst) const;
 	int3 guardingCreaturePosition (int3 pos) const;
+	/// Same as guardingCreaturePosition, but uses precalculated data
+	int3 getGuardPosition(const int3 & tile) const;
 
 	void calculateGuardingGreaturePositions();
 	void calculateGuardingGreaturePositions(int3 topleft, int3 bottomright);
@@ -300,11 +302,13 @@ public:
 	std::map<TeleportChannelID, std::shared_ptr<TeleportChannel> > teleportChannels;
 
 	std::unique_ptr<CMapEditManager> editManager;
-	MapTilesStorage<int3> guardingCreaturePositions;
+	/// For every tile, index of direction in which monster that guards it is located, see getGuardPosition
+	/// One byte per tile, while storing positions would need 12
+	MapTilesStorage<ui8> guardDirections;
 	/// Not serialized - rebuilt from terrain patch objects by CGameState. Empty until the game is initialized
 	MapTilesStorage<BattleField> specialTerrain;
 
-	std::map<std::string, std::shared_ptr<CGObjectInstance> > instanceNames;
+	std::unordered_map<std::string, std::shared_ptr<CGObjectInstance> > instanceNames;
 
 	bool waterMap;
 
@@ -320,6 +324,10 @@ public:
 	void parseUidCounter();
 
 private:
+	/// Conversion from and to format used by saves and network
+	MapTilesStorage<int3> getGuardPositions() const;
+	void setGuardPositions(const MapTilesStorage<int3> & positions);
+	void setGuardPosition(const int3 & tile, const int3 & guard);
 
 	/// a 3-dimensional array of terrain tiles
 	MapTilesStorage<TerrainTile> terrain;
@@ -368,7 +376,17 @@ public:
 
 		//TODO: viccondetails
 		h & terrain;
-		h & guardingCreaturePositions;
+		if(h.saving)
+		{
+			auto positions = getGuardPositions();
+			h & positions;
+		}
+		else
+		{
+			MapTilesStorage<int3> positions;
+			h & positions;
+			setGuardPositions(positions);
+		}
 
 		h & objects;
 		h & heroesOnMap;

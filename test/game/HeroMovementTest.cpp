@@ -642,3 +642,32 @@ TEST_F(HeroMovementTest, monsterIsNotReachableThroughGuardedMineEntrance)
 	EXPECT_EQ(entranceNode->action, EPathNodeAction::BATTLE);
 	EXPECT_FALSE(paths.getNode(monsterPos, EPathfindingLayer::LAND)->reachable()) << "path to the guard can not lead through the mine";
 }
+
+/// Stored guard positions are packed into one byte per tile and must match the actual ones, also on map borders
+TEST_F(HeroMovementTest, storedGuardPositionsMatchMonsters)
+{
+	const PlayerColor player(0);
+
+	TinyH3M::TinyH3MBuilder builder(EMapFormat::SOD);
+	builder
+		.size(36, false)
+		.playerActive(player)
+		.monster(int3(0, 0, 0), CreatureID::AZURE_DRAGON, 50, 4)
+		.monster(int3(35, 35, 0), CreatureID::AZURE_DRAGON, 50, 4)
+		.monster(int3(20, 20, 0), CreatureID::AZURE_DRAGON, 50, 4)
+		.hero(int3(5, 20, 0), HeroTypeID(0), player);
+	startWithMap(std::move(builder));
+
+	int guarded = 0;
+	for(int x = 0; x < 36; ++x)
+	{
+		for(int y = 0; y < 36; ++y)
+		{
+			const int3 tile(x, y, 0);
+			const int3 guard = map()->guardingCreaturePosition(tile);
+			EXPECT_EQ(map()->getGuardPosition(tile), guard) << tile.toString();
+			guarded += guard.isValid();
+		}
+	}
+	EXPECT_EQ(guarded, 4 + 4 + 9);
+}

@@ -408,7 +408,7 @@ int3 CCallback::getGuardingCreaturePosition(int3 tile)
 	if (!gameState().getMap().isInTheMap(tile))
 		return int3(-1,-1,-1);
 
-	return gameState().getMap().guardingCreaturePositions[tile];
+	return gameState().getMap().getGuardPosition(tile);
 }
 
 void CCallback::dig( const CGObjectInstance *hero )

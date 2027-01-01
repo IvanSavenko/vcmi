@@ -381,7 +381,7 @@ void CMap::calculateGuardingGreaturePositions(int3 topleft, int3 bottomright)
 		{
 			for(int y = topleftReal.y; y < bottomrightReal.y; y++)
 			{
-				guardingCreaturePositions[int3(x,y,z)] = guardingCreaturePosition(int3(x, y, z));
+				setGuardPosition(int3(x, y, z), guardingCreaturePosition(int3(x, y, z)));
 			}
 		}
 	}
@@ -460,6 +460,42 @@ bool CMap::checkForVisitableDir(const int3 & src, const TerrainTile * pom, const
 			return false;
 	}
 	return true;
+}
+
+int3 CMap::getGuardPosition(const int3 & tile) const
+{
+	// 0 - no guard, otherwise guard is either on the tile itself or on one of its neighbours
+	const ui8 direction = guardDirections[tile];
+	if(direction == 0)
+		return int3(-1, -1, -1);
+	return tile + int3((direction - 1) / 3 - 1, (direction - 1) % 3 - 1, 0);
+}
+
+void CMap::setGuardPosition(const int3 & tile, const int3 & guard)
+{
+	const int3 offset = guard - tile;
+	const bool adjacent = std::abs(offset.x) <= 1 && std::abs(offset.y) <= 1 && offset.z == 0;
+	// neighbour of a tile on the border can have coordinate of -1, same as tile without guard
+	guardDirections[tile] = guard.isValid() && adjacent ? 1 + (offset.x + 1) * 3 + (offset.y + 1) : 0;
+}
+
+MapTilesStorage<int3> CMap::getGuardPositions() const
+{
+	MapTilesStorage<int3> result(int3(width, height, levels()));
+	for(int z = 0; z < levels(); ++z)
+		for(int x = 0; x < width; ++x)
+			for(int y = 0; y < height; ++y)
+				result[int3(x, y, z)] = getGuardPosition(int3(x, y, z));
+	return result;
+}
+
+void CMap::setGuardPositions(const MapTilesStorage<int3> & positions)
+{
+	guardDirections = MapTilesStorage<ui8>(int3(width, height, levels()));
+	for(int z = 0; z < levels(); ++z)
+		for(int x = 0; x < width; ++x)
+			for(int y = 0; y < height; ++y)
+				setGuardPosition(int3(x, y, z), positions[int3(x, y, z)]);
 }
 
 int3 CMap::guardingCreaturePosition (int3 pos) const
@@ -979,13 +1015,13 @@ void CMap::calculateSpecialTerrain()
 void CMap::initTerrain()
 {
 	terrain = MapTilesStorage<TerrainTile>(int3(width, height, levels()));
-	guardingCreaturePositions = MapTilesStorage<int3>(int3(width, height, levels()));
+	guardDirections = MapTilesStorage<ui8>(int3(width, height, levels()));
 }
 
 void CMap::addLevel(const MapLayerId & layerType)
 {
 	terrain.addLevel();
-	guardingCreaturePositions.addLevel();
+	guardDirections.addLevel();
 	mapLayers.push_back(layerType);
 
 	int newLevel = levels() - 1;

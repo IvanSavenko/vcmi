@@ -265,6 +265,14 @@ private:
 			save(data[i]);
 	}
 
+	template<typename T, typename Options>
+	void save(const boost::container::vector<T, void, Options> & data)
+	{
+		uint32_t length = data.size();
+		*this & length;
+		for(uint32_t i = 0; i < length; i++)
+			save(data[i]);
+	}
 	template<typename T, size_t N>
 	void save(const std::array<T, N> & data)
 	{

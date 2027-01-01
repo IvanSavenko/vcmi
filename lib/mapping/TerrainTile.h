@@ -19,6 +19,9 @@ class RiverType;
 class RoadType;
 class CGObjectInstance;
 
+/// Takes 16 bytes instead of 24 for std::vector, giant maps have more than 100 000 tiles and most of them have no objects
+using TileObjectsList = boost::container::vector<ObjectInstanceID, void, boost::container::vector_options_t<boost::container::stored_size<uint32_t>>>;
+
 /// The terrain tile describes the terrain type and the visual representation of the terrain.
 /// Furthermore the struct defines whether the tile is visitable or/and blocked and which objects reside in it.
 struct DLL_LINKAGE TerrainTile
@@ -64,8 +67,8 @@ struct DLL_LINKAGE TerrainTile
 	///	7th bit - whether tile is coastal (allows disembarking if land or block movement if water); 8th bit - Favorable Winds effect
 	ui8 extTileFlags;
 
-	std::vector<ObjectInstanceID> visitableObjects;
-	std::vector<ObjectInstanceID> blockingObjects;
+	TileObjectsList visitableObjects;
+	TileObjectsList blockingObjects;
 
 	template<typename Handler>
 	void serialize(Handler & h)
