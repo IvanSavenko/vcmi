@@ -14,6 +14,16 @@
 
 class CInputStream;
 
+/// Files that are listed by CFilesystemLoader
+enum class EFileListMode : uint8_t
+{
+	ALL,
+	/// Only files that are needed to discover mods and archives
+	INITIAL,
+	/// Same as INITIAL, but mod.json is the only json file. Mods have thousands of other ones, which are only read by filesystems of active mods
+	INITIAL_MODS
+};
+
 /**
  * A class which can scan and load files of directories.
  */
@@ -28,7 +38,7 @@ public:
 	 *
 	 * @throws std::runtime_error if the base directory is not a directory or if it is not available
 	 */
-	explicit CFilesystemLoader(std::string mountPoint, boost::filesystem::path baseDirectory, size_t depth = 16, bool initial = false);
+	explicit CFilesystemLoader(std::string mountPoint, boost::filesystem::path baseDirectory, size_t depth = 16, EFileListMode mode = EFileListMode::ALL);
 
 	/// Interface implementation
 	/// @see ISimpleResourceLoader
@@ -53,8 +63,7 @@ private:
 	std::string mountPoint;
 	
 	size_t recursiveDepth;
-	/// If true, only files that are needed to discover mods and archives are listed
-	bool initial;
+	EFileListMode mode;
 
 	/** A list of files in the directory
 	 * key = ResourcePath for resource loader
@@ -71,5 +80,5 @@ private:
 	 * @return a list of pathnames denoting the files and directories in the directory denoted by this pathname
 	 * The array will be empty if the directory is empty. Ptr is null if the directory doesn't exist or if it isn't a directory.
 	 */
-	std::unordered_map<ResourcePath, boost::filesystem::path> listFiles(const std::string &mountPoint, size_t depth, bool initial) const;
+	std::unordered_map<ResourcePath, boost::filesystem::path> listFiles(const std::string &mountPoint, size_t depth, EFileListMode mode) const;
 };

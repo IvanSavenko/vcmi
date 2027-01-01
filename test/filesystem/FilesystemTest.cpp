@@ -77,6 +77,27 @@ TEST_F(FilesystemTest, FindsFileWithRepeatedExtensionByItsName)
 	EXPECT_TRUE(loader.existsResource(storedName));
 }
 
+/// Startup scan of mods needs only their definitions, directories and descriptions
+TEST_F(FilesystemTest, InitialScanOfModsSkipsConfigsOfMods)
+{
+	const auto configDirectory = getDirectory() / "example" / "Content" / "config";
+	ASSERT_TRUE(boost::filesystem::create_directories(configDirectory));
+	for(const auto & file : {getDirectory() / "example" / "Mod.json", getDirectory() / "example" / "description.txt", configDirectory / "heroes.json"})
+		std::ofstream(file.c_str()) << "{}";
+
+	CFilesystemLoader mods("MODS/", getDirectory(), 64, EFileListMode::INITIAL_MODS);
+	EXPECT_TRUE(mods.existsResource(JsonPath::builtin("MODS/example/mod")));
+	EXPECT_TRUE(mods.existsResource(TextPath::builtin("MODS/example/description")));
+	EXPECT_TRUE(mods.existsResource(ResourcePath("MODS/example/content/config", EResType::DIRECTORY)));
+	EXPECT_FALSE(mods.existsResource(JsonPath::builtin("MODS/example/content/config/heroes")));
+
+	// rescan, e.g. after installation of a mod, uses the same rules
+	EXPECT_FALSE(mods.updateFilteredFiles([](const std::string &){ return true; }));
+
+	CFilesystemLoader all("MODS/", getDirectory(), 64);
+	EXPECT_TRUE(all.existsResource(JsonPath::builtin("MODS/example/content/config/heroes")));
+}
+
 TEST(ResourcePathTest, KeepsExtensionOfDifferentType)
 {
 	EXPECT_EQ(ResourcePath("Fonts/CALLI10R.FNT.txt").getName(), "FONTS/CALLI10R.FNT");

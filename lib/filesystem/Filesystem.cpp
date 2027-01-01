@@ -126,7 +126,7 @@ std::shared_ptr<ISimpleResourceLoader> CResourceHandler::createBundled()
 	for (auto & path : VCMIDirs::get().dataPaths())
 	{
 		if (boost::filesystem::is_directory(path)) // some of system-provided paths may not exist
-			bundledLoader->addLoader(std::make_unique<CFilesystemLoader>("", path, 1, true), false);
+			bundledLoader->addLoader(std::make_unique<CFilesystemLoader>("", path, 1, EFileListMode::INITIAL), false);
 	}
 	return bundledLoader;
 }
@@ -138,7 +138,7 @@ std::unique_ptr<ISimpleResourceLoader> CResourceHandler::createInitial(const std
 	auto initialLoader = std::make_unique<CFilesystemList>();
 
 	//recurse only into specific directories
-	auto recurseInDir = [&](const std::string & URI, int depth)
+	auto recurseInDir = [&](const std::string & URI, int depth, EFileListMode mode)
 	{
 		ResourcePath ID(URI, EResType::DIRECTORY);
 
@@ -147,18 +147,18 @@ std::unique_ptr<ISimpleResourceLoader> CResourceHandler::createInitial(const std
 			auto filename = loader->getResourceName(ID);
 			if (filename)
 			{
-				auto dir = std::make_unique<CFilesystemLoader>(URI + '/', *filename, depth, true);
+				auto dir = std::make_unique<CFilesystemLoader>(URI + '/', *filename, depth, mode);
 				initialLoader->addLoader(std::move(dir), false);
 			}
 		}
 	};
 
 	initialLoader->addLoader(bundledLoader, false);
-	initialLoader->addLoader(std::make_unique<CFilesystemLoader>("", VCMIDirs::get().userDataPath(), 0, true), false);
+	initialLoader->addLoader(std::make_unique<CFilesystemLoader>("", VCMIDirs::get().userDataPath(), 0, EFileListMode::INITIAL), false);
 
 	// no recursion into CONFIG - game configs are only loaded from bundled paths
-	recurseInDir("DATA", 0); // look for archives
-	recurseInDir("MODS", 64); // look for mods.
+	recurseInDir("DATA", 0, EFileListMode::INITIAL); // look for archives
+	recurseInDir("MODS", 64, EFileListMode::INITIAL_MODS); // look for mods.
 
 	return initialLoader;
 }

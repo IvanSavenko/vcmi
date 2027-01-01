@@ -15,14 +15,14 @@
 #include "../ExceptionsCommon.h"
 #include "../texts/TextOperations.h"
 
-CFilesystemLoader::CFilesystemLoader(std::string _mountPoint, boost::filesystem::path baseDirectory, size_t depth, bool initial):
+CFilesystemLoader::CFilesystemLoader(std::string _mountPoint, boost::filesystem::path baseDirectory, size_t depth, EFileListMode mode):
 	baseDirectory(std::move(baseDirectory)),
 	mountPoint(std::move(_mountPoint)),
 	recursiveDepth(depth),
-	initial(initial)
+	mode(mode)
 {
 	try {
-		fileList = listFiles(mountPoint, depth, initial);
+		fileList = listFiles(mountPoint, depth, mode);
 	}
 	catch (const boost::filesystem::filesystem_error & e) {
 		throw DataLoadingException("Failed to load content of '" + TextOperations::filesystemPathToUtf8(baseDirectory) + "'. Reason: " + e.what());
@@ -66,7 +66,7 @@ bool CFilesystemLoader::updateFilteredFiles(std::function<bool(const std::string
 		return false;
 
 	std::lock_guard lock(fileListGuard);
-	auto newFileList = listFiles(mountPoint, recursiveDepth, initial);
+	auto newFileList = listFiles(mountPoint, recursiveDepth, mode);
 	bool changed = newFileList != fileList;
 	fileList = std::move(newFileList);
 	return changed;
@@ -144,7 +144,7 @@ bool CFilesystemLoader::removeResource(const ResourcePath & resourceName)
 	return true;
 }
 
-std::unordered_map<ResourcePath, boost::filesystem::path> CFilesystemLoader::listFiles(const std::string &mountPoint, size_t depth, bool initial) const
+std::unordered_map<ResourcePath, boost::filesystem::path> CFilesystemLoader::listFiles(const std::string &mountPoint, size_t depth, EFileListMode mode) const
 {
 	static const EResType initArray[] = {
 		EResType::DIRECTORY,
@@ -211,7 +211,10 @@ std::unordered_map<ResourcePath, boost::filesystem::path> CFilesystemLoader::lis
 		else
 			type = EResTypeHelper::getTypeFromExtension(TextOperations::filesystemPathToUtf8(it->path().extension()));
 
-		if (!initial || vstd::contains(initialTypes, type))
+		if (mode == EFileListMode::INITIAL_MODS && type == EResType::JSON && !boost::iequals(TextOperations::filesystemPathToUtf8(it->path().stem()), "mod"))
+			continue;
+
+		if (mode == EFileListMode::ALL || vstd::contains(initialTypes, type))
 		{
 			//reconstruct relative filename (not possible via boost AFAIK)
 			boost::filesystem::path filename;
