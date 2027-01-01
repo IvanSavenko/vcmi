@@ -104,6 +104,7 @@
 #include <vcmi/events/EventBus.h>
 #include <vcmi/events/GenericEvents.h>
 #include <vcmi/events/AdventureEvents.h>
+#include <vstd/MemoryUtils.h>
 
 
 #define COMPLAIN_RET_IF(cond, txt) do {if (cond){complain(txt); return;}} while(0)
@@ -687,6 +688,8 @@ void CGameHandler::onNewTurn()
 		if (elem)
 			elem->newTurn(*this, *randomizer);
 	}
+
+	vstd::releaseUnusedMemory();
 }
 
 void CGameHandler::start(bool resume)

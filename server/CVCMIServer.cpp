@@ -41,6 +41,8 @@
 #include "../lib/serializer/GameConnection.h"
 #include "../lib/texts/CGeneralTextHandler.h"
 
+#include <vstd/MemoryUtils.h>
+
 // UUID generation
 #include <boost/uuid/uuid.hpp>
 #include <boost/uuid/uuid_io.hpp>
@@ -407,6 +409,7 @@ void CVCMIServer::startGameImmediately()
 	onTimer();
 
 	multiplayerWelcomeMessage();
+	vstd::releaseUnusedMemory(); // initialization and sending of game state
 }
 
 void CVCMIServer::onDisconnected(const std::shared_ptr<INetworkConnection> & connection, const std::string & errorMessage)

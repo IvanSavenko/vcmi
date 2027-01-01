@@ -52,6 +52,7 @@
 #include "GameSettings.h"
 
 #include <vcmi/scripting/Service.h>
+#include <vstd/MemoryUtils.h>
 
 const GameLibrary * LIBRARY = nullptr;
 
@@ -225,8 +226,11 @@ bool GameLibrary::isDemoData() const
 
 void GameLibrary::initializeLibrary()
 {
-	LibraryLoadContext context(*this);
-	initializeLibrary(context);
+	{
+		LibraryLoadContext context(*this);
+		initializeLibrary(context);
+	}
+	vstd::releaseUnusedMemory();
 }
 
 void GameLibrary::initializeLibrary(LibraryLoadContext & context)

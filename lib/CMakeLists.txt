@@ -40,6 +40,7 @@ set(lib_SRCS
 	texts/TextOperations.cpp
 
 	vstd/DateUtils.cpp
+	vstd/MemoryUtils.cpp
 	vstd/StringUtils.cpp
 
 	CConfigHandler.cpp
@@ -381,6 +382,7 @@ set_source_files_properties(${CMAKE_BINARY_DIR}/Version.cpp
 set(lib_HEADERS
 	../include/vstd/CLoggerBase.h
 	../include/vstd/DateUtils.h
+	../include/vstd/MemoryUtils.h
 	../include/vstd/StringUtils.h
 	../Global.h
 	../AUTHORS.h
@@ -886,9 +888,9 @@ set(lib_MAIN_HEADERS
 	GameSettings.h
 	IBonusTypeHandler.h
 	IGameSettings.h
+	LazyValue.h
 	IHandlerBase.h
 	int3.h
-	LazyValue.h
 	LoadProgress.h
 	LogicalExpression.h
 	ObstacleHandler.h
