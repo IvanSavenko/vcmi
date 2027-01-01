@@ -888,6 +888,7 @@ set(lib_MAIN_HEADERS
 	IGameSettings.h
 	IHandlerBase.h
 	int3.h
+	LazyValue.h
 	LoadProgress.h
 	LogicalExpression.h
 	ObstacleHandler.h

@@ -86,7 +86,8 @@ void CArmedInstance::updateMoraleBonusFromArmy()
 		if(!hasUndead)
 		{
 			//this is costly check, let's skip it at first undead
-			hasUndead |= slot.second->hasBonusOfType(BonusType::UNDEAD);
+			//no caching string - result is needed only once, but cache would be kept for every stack on map
+			hasUndead |= slot.second->hasBonus(Selector::type()(BonusType::UNDEAD));
 		}
 	}
 

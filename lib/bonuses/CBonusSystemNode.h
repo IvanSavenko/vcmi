@@ -12,6 +12,7 @@
 #include "BonusList.h"
 #include "IBonusBearer.h"
 
+#include "../LazyValue.h"
 #include "../serializer/Serializeable.h"
 
 #include <tbb/concurrent_hash_map.h>
@@ -38,11 +39,11 @@ public:
 
 private:
 	/// List of bonuses that affect this node, whether local, or propagated to this node
-	BonusList bonuses;
+	LazyValue<BonusList> bonuses;
 
 	/// List of bonuses that ar ecoming from this node.
 	/// Also includes nodes that are propagated away from this node, and might not affect this node itself
-	BonusList exportedBonuses;
+	LazyValue<BonusList> exportedBonuses;
 
 	TCNodesVector parentsToInherit; // we inherit bonuses from them
 	TNodesVector parentsToPropagate; // we may attach our bonuses to them
@@ -51,17 +52,20 @@ private:
 	BonusNodeType nodeType;
 	bool isHypotheticNode;
 
-	mutable BonusList cachedBonuses;
+	/// Not a BonusList, since its inline storage is large compared to the few bonuses that most nodes have
+	mutable std::vector<std::shared_ptr<Bonus>> cachedBonuses;
 	mutable int32_t cachedLast;
 	std::atomic<int32_t> nodeChanged;
 
 	// Setting a value to cachingStr before getting any bonuses caches the result for later requests.
 	// This string needs to be unique, that's why it has to be set in the following manner:
 	// [property key]_[value] => only for selector
-	using RequestsMap = tbb::concurrent_hash_map<std::string, std::pair<int32_t, TBonusListPtr>, HashStringCompare>;
-	mutable RequestsMap cachedRequests;
+	using RequestsMap = tbb::concurrent_hash_map<std::string, std::pair<int32_t, TConstBonusListPtr>, HashStringCompare>;
+	/// Created on first request with caching string, most map objects never receive one
+	mutable std::atomic<RequestsMap *> cachedRequests = nullptr;
 	mutable std::shared_mutex sync;
 
+	RequestsMap & getRequestsCache() const;
 	void getAllBonusesRec(BonusList &out) const;
 	TConstBonusListPtr getAllBonusesWithoutCaching(const CSelector &selector) const;
 	std::shared_ptr<Bonus> getUpdatedBonus(const std::shared_ptr<Bonus> & b, const TUpdaterPtr & updater) const;
@@ -125,6 +129,9 @@ public:
 	const TCNodesVector & getParentNodes() const;
 
 	void nodeHasChanged();
+
+	/// Frees results of all previous requests. Not thread-safe
+	void releaseRequestsCache();
 
 	int32_t getTreeVersion() const override;
 

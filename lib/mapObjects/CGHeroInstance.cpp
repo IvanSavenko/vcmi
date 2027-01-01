@@ -247,7 +247,8 @@ static int getMovementSpeed(const CStackInstance & stack)
 			return bonus->source != BonusSource::HERO_SPECIAL || bonus->limiter != nullptr;
 		});
 
-	return stack.valOfBonuses(selector, "type_STACKS_SPEED_noArtifactsNoGeneralSpecialty");
+	// no caching string - caller already caches the result, and cache of requests takes several kilobytes per stack
+	return stack.valOfBonuses(selector);
 }
 
 int CGHeroInstance::getLowestCreatureSpeed() const
@@ -469,7 +470,9 @@ void CGHeroInstance::initHero(IGameRandomizer & gameRandomizer, bool isFake)
 		putArtifact(ArtifactPosition::MACH4, artifact); //everyone has a catapult
 	}
 
-	if(!hasBonusFrom(BonusSource::HERO_BASE_SKILL))
+	// no caching string here - every hero in the pool would keep cache of requests just for this check
+	static const CSelector baseSkillSelector = Selector::sourceTypeSel(BonusSource::HERO_BASE_SKILL);
+	if(!hasBonus(baseSkillSelector))
 	{
 		for(int g=0; g<GameConstants::PRIMARY_SKILLS; ++g)
 		{

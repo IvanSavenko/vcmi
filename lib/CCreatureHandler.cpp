@@ -902,6 +902,11 @@ CCreatureHandler::~CCreatureHandler()
 void CCreatureHandler::buildCombatValues(const GameLibrary & library)
 {
 	combatValues = std::make_unique<CombatValue>(library);
+
+	// computing the values queries every creature, most of them are never needed afterwards
+	for(auto & creature : objects)
+		if(creature)
+			creature->releaseRequestsCache();
 }
 
 const CombatValue & CCreatureHandler::getCombatValue() const

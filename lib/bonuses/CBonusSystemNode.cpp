@@ -20,15 +20,12 @@ static std::atomic<int32_t> globalCounter = 1;
 
 std::shared_ptr<Bonus> CBonusSystemNode::getLocalBonus(const CSelector & selector)
 {
-	auto ret = bonuses.getFirst(selector);
-	if(ret)
-		return ret;
-	return nullptr;
+	return bonuses.edit().getFirst(selector);
 }
 
 std::shared_ptr<const Bonus> CBonusSystemNode::getFirstBonus(const CSelector & selector) const
 {
-	auto ret = bonuses.getFirst(selector);
+	auto ret = bonuses->getFirst(selector);
 	if(ret)
 		return ret;
 
@@ -57,13 +54,26 @@ void CBonusSystemNode::getAllBonusesRec(BonusList &out) const
 	for(const auto * parent : parentsToInherit)
 		parent->getAllBonusesRec(beforeUpdate);
 
-	bonuses.getAllBonuses(beforeUpdate);
+	bonuses->getAllBonuses(beforeUpdate);
 
 	for(const auto & b : beforeUpdate)
 	{
 		auto updated = b->updater ? getUpdatedBonus(b, b->updater) : b;
 		out.push_back(updated);
 	}
+}
+
+CBonusSystemNode::RequestsMap & CBonusSystemNode::getRequestsCache() const
+{
+	auto * existing = cachedRequests.load();
+	if(existing)
+		return *existing;
+
+	auto created = std::make_unique<RequestsMap>();
+	// another thread may have been faster, 'existing' receives its map then
+	if(cachedRequests.compare_exchange_strong(existing, created.get()))
+		return *created.release();
+	return *existing;
 }
 
 TConstBonusListPtr CBonusSystemNode::getAllBonuses(const CSelector &selector, const std::string &cachingStr) const
@@ -74,59 +84,72 @@ TConstBonusListPtr CBonusSystemNode::getAllBonuses(const CSelector &selector, co
 		// pre-calculated bonus results. Limiters can't be cached so they have to be calculated.
 		if (cachedLast == nodeChanged && !cachingStr.empty())
 		{
-			RequestsMap::const_accessor accessor;
+			if(const auto * requests = cachedRequests.load())
+			{
+				RequestsMap::const_accessor accessor;
 
-			//Cached list contains bonuses for our query with applied limiters
-			if (cachedRequests.find(accessor, cachingStr) && accessor->second.first == cachedLast)
-				return accessor->second.second;
+				//Cached list contains bonuses for our query with applied limiters
+				if (requests->find(accessor, cachingStr) && accessor->second.first == cachedLast)
+					return accessor->second.second;
+			}
 		}
 
 		//We still don't have the bonuses (didn't returned them from cache)
 		//Perform bonus selection
-		auto ret = std::make_shared<BonusList>();
+		auto selected = std::make_shared<BonusList>();
+
+		auto selectCachedBonuses = [&]()
+		{
+			for(const auto & b : cachedBonuses)
+				if(selector(b.get()))
+					selected->push_back(b);
+		};
 
 		if (cachedLast == nodeChanged)
 		{
 			// Cached bonuses are up-to-date - use shared/read access and compute results
 			std::shared_lock lock(sync);
-			cachedBonuses.getBonuses(*ret, selector);
+			selectCachedBonuses();
 		}
 		else
 		{
 			// If the bonus system tree changes(state of a single node or the relations to each other) then
 			// cache all bonus objects. Selector objects doesn't matter.
 			std::lock_guard lock(sync);
-			if (cachedLast == nodeChanged)
-			{
-				// While our thread was waiting, another one have updated bonus tree. Use cached bonuses.
-				cachedBonuses.getBonuses(*ret, selector);
-			}
-			else
+			// While our thread was waiting, another one may have updated bonus tree. Use cached bonuses in this case.
+			if (cachedLast != nodeChanged)
 			{
 				// Cached bonuses may be outdated - regenerate them
 				BonusList allBonuses;
-
-				cachedBonuses.clear();
+				BonusList limitedBonuses;
 
 				getAllBonusesRec(allBonuses);
-				limitBonuses(allBonuses, cachedBonuses);
-				cachedBonuses.stackBonuses();
+				limitBonuses(allBonuses, limitedBonuses);
+				limitedBonuses.stackBonuses();
+				cachedBonuses.assign(limitedBonuses.begin(), limitedBonuses.end());
 				cachedLast = nodeChanged;
-				cachedBonuses.getBonuses(*ret, selector);
 			}
+			selectCachedBonuses();
 		}
+
+		// Most of cached requests find nothing. Pointer without control block, so threads do not compete for its use count
+		static const BonusList emptyList;
+		TConstBonusListPtr ret = selected->empty()
+			? TConstBonusListPtr(std::shared_ptr<void>(), &emptyList)
+			: TConstBonusListPtr(std::move(selected));
 
 		// Save the results in the cache
 		if (!cachingStr.empty())
 		{
+			RequestsMap & requests = getRequestsCache();
 			RequestsMap::accessor accessor;
-			if (cachedRequests.find(accessor, cachingStr))
+			if (requests.find(accessor, cachingStr))
 			{
 				accessor->second.second = ret;
 				accessor->second.first = cachedLast;
 			}
 			else
-				cachedRequests.emplace(cachingStr, std::pair<int32_t, TBonusListPtr>{ cachedLast, ret });
+				requests.emplace(cachingStr, std::pair<int32_t, TConstBonusListPtr>{ cachedLast, ret });
 		}
 
 		return ret;
@@ -178,6 +201,8 @@ CBonusSystemNode::~CBonusSystemNode()
 		while(!children.empty())
 			children.front()->detachFrom(*this);
 	}
+
+	releaseRequestsCache();
 }
 
 void CBonusSystemNode::attachTo(CBonusSystemNode & parent)
@@ -289,7 +314,7 @@ void CBonusSystemNode::removeBonusesRecursive(const CSelector & s)
 void CBonusSystemNode::reduceBonusDurations(const CSelector &s)
 {
 	BonusList bl;
-	exportedBonuses.getBonuses(bl, s);
+	exportedBonuses->getBonuses(bl, s);
 	for(const auto & b : bl)
 	{
 		b->turnsRemain--;
@@ -309,14 +334,14 @@ void CBonusSystemNode::addNewBonus(const std::shared_ptr<Bonus>& b)
 		assert(b->turnsRemain);
 	}
 
-	assert(!vstd::contains(exportedBonuses, b));
-	exportedBonuses.push_back(b);
+	assert(!vstd::contains(*exportedBonuses, b));
+	exportedBonuses.edit().push_back(b);
 	exportBonus(b);
 }
 
 void CBonusSystemNode::accumulateBonus(const std::shared_ptr<Bonus>& b)
 {
-	auto bonus = exportedBonuses.getFirst(Selector::typeSubtypeValueType(b->type, b->subtype, b->valType)); //only local bonuses are interesting
+	auto bonus = exportedBonuses.edit().getFirst(Selector::typeSubtypeValueType(b->type, b->subtype, b->valType)); //only local bonuses are interesting
 	if(bonus)
 		bonus->val += b->val;
 	else
@@ -325,7 +350,7 @@ void CBonusSystemNode::accumulateBonus(const std::shared_ptr<Bonus>& b)
 
 void CBonusSystemNode::removeBonus(const std::shared_ptr<Bonus>& b)
 {
-	exportedBonuses -= b;
+	exportedBonuses.edit() -= b;
 	if(b->propagator)
 	{
 		// fresh counter, so caches of nodes invalidated by a previous change are invalidated again
@@ -334,7 +359,7 @@ void CBonusSystemNode::removeBonus(const std::shared_ptr<Bonus>& b)
 	}
 	else
 	{
-		bonuses -= b;
+		bonuses.edit() -= b;
 		nodeHasChanged();
 	}
 }
@@ -342,7 +367,7 @@ void CBonusSystemNode::removeBonus(const std::shared_ptr<Bonus>& b)
 void CBonusSystemNode::removeBonuses(const CSelector & selector)
 {
 	BonusList toRemove;
-	exportedBonuses.getBonuses(toRemove, selector);
+	exportedBonuses->getBonuses(toRemove, selector);
 	for(const auto & bonus : toRemove)
 		removeBonus(bonus);
 }
@@ -368,7 +393,7 @@ void CBonusSystemNode::propagateBonus(const std::shared_ptr<Bonus> & b, const CB
 		auto propagated = b->propagationUpdater
 			? source.getUpdatedBonus(b, b->propagationUpdater)
 			: b;
-		bonuses.push_back(propagated);
+		bonuses.edit().push_back(propagated);
 		logBonus->trace("Bonus (type=%d, val=%d) propagated to %s", static_cast<int>(propagated->type), propagated->val, nodeName());
 		invalidateChildrenNodes(globalCounter);
 	}
@@ -385,14 +410,14 @@ void CBonusSystemNode::unpropagateBonus(const std::shared_ptr<Bonus> & b)
 	{
 		if (b->propagationUpdater)
 		{
-			bonuses.remove_if([b](const auto & bonus)
+			bonuses.edit().remove_if([b](const auto & bonus)
 			{
 				return bonus->propagationUpdater && bonus->propagationUpdater == b->propagationUpdater;
 			});
 		}
 		else
 		{
-			if (bonuses -= b)
+			if (bonuses.edit() -= b)
 				logBonus->trace("Bonus (type=%d, val=%d) is no longer propagated to %s", static_cast<int>(b->type), b->val, nodeName());
 			else
 				logBonus->warn("Attempt to remove bonus (type=%d, val=%d), which is not propagated to %s", static_cast<int>(b->type), b->val, nodeName());
@@ -477,7 +502,7 @@ void CBonusSystemNode::newRedDescendant(CBonusSystemNode & descendant) const
 {
 	// fresh counter, so caches of nodes invalidated by a previous change are invalidated again
 	++globalCounter;
-	for(const auto & b : exportedBonuses)
+	for(const auto & b : *exportedBonuses)
 	{
 		if(b->propagator)
 			descendant.propagateBonus(b, *this);
@@ -487,7 +512,7 @@ void CBonusSystemNode::newRedDescendant(CBonusSystemNode & descendant) const
 
 	for(const auto * parent : redParents)
 	{
-		for(const auto & b : parent->exportedBonuses)
+		for(const auto & b : *parent->exportedBonuses)
 		{
 			if(b->propagator)
 				descendant.propagateBonus(b, *this);
@@ -499,7 +524,7 @@ void CBonusSystemNode::removedRedDescendant(CBonusSystemNode & descendant) const
 {
 	// fresh counter, so caches of nodes invalidated by a previous change are invalidated again
 	++globalCounter;
-	for(const auto & b : exportedBonuses)
+	for(const auto & b : *exportedBonuses)
 		if(b->propagator)
 			descendant.unpropagateBonus(b);
 
@@ -508,7 +533,7 @@ void CBonusSystemNode::removedRedDescendant(CBonusSystemNode & descendant) const
 
 	for(auto * parent : redParents)
 	{
-		for(const auto & b : parent->exportedBonuses)
+		for(const auto & b : *parent->exportedBonuses)
 			if(b->propagator)
 				descendant.unpropagateBonus(b);
 	}
@@ -535,14 +560,14 @@ void CBonusSystemNode::exportBonus(const std::shared_ptr<Bonus> & b)
 	}
 	else
 	{
-		bonuses.push_back(b);
+		bonuses.edit().push_back(b);
 		nodeHasChanged();
 	}
 }
 
 void CBonusSystemNode::exportBonuses()
 {
-	for(const auto & b : exportedBonuses)
+	for(const auto & b : *exportedBonuses)
 		exportBonus(b);
 }
 
@@ -558,12 +583,12 @@ const TCNodesVector& CBonusSystemNode::getParentNodes() const
 
 BonusList & CBonusSystemNode::getExportedBonusList()
 {
-	return exportedBonuses;
+	return exportedBonuses.edit();
 }
 
 const BonusList & CBonusSystemNode::getExportedBonusList() const
 {
-	return exportedBonuses;
+	return *exportedBonuses;
 }
 
 void CBonusSystemNode::limitBonuses(const BonusList &allBonuses, BonusList &out) const
@@ -639,6 +664,11 @@ void CBonusSystemNode::invalidateChildrenNodes(int32_t changeCounter)
 
 	for(CBonusSystemNode * child : children)
 		child->invalidateChildrenNodes(changeCounter);
+}
+
+void CBonusSystemNode::releaseRequestsCache()
+{
+	delete cachedRequests.exchange(nullptr);
 }
 
 int32_t CBonusSystemNode::getTreeVersion() const
