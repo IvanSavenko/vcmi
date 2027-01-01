@@ -446,7 +446,8 @@ void Rewardable::Info::configureRewards(
 		}
 
 		Rewardable::VisitInfo info;
-		configureLimiter(object, gameRandomizer, cb, info.limiter, reward["limiter"]);
+		if(!reward["limiter"].isNull())
+			configureLimiter(object, gameRandomizer, cb, info.limiter.edit(), reward["limiter"]);
 		configureReward(object, gameRandomizer, cb, info.reward, reward, TextIdentifier(objectTextID, modeName, i));
 
 		info.visitType = event;
@@ -456,7 +457,7 @@ void Rewardable::Info::configureRewards(
 		replaceTextPlaceholders(info.message, object.variables, info);
 		replaceTextPlaceholders(info.description, object.variables, info);
 
-		object.info.push_back(info);
+		object.info.push_back(std::move(info));
 	}
 }
 
@@ -489,7 +490,7 @@ void Rewardable::Info::configureObject(Rewardable::Configuration & object, IGame
 		onVisited.message = loadMessage(parameters["onVisitedMessage"], TextIdentifier(objectTextID, "onVisited"));
 		replaceTextPlaceholders(onVisited.message, object.variables);
 
-		object.info.push_back(onVisited);
+		object.info.push_back(std::move(onVisited));
 	}
 
 	if (!parameters["onEmptyMessage"].isNull())
@@ -499,7 +500,7 @@ void Rewardable::Info::configureObject(Rewardable::Configuration & object, IGame
 		onEmpty.message = loadMessage(parameters["onEmptyMessage"], TextIdentifier(objectTextID, "onEmpty"));
 		replaceTextPlaceholders(onEmpty.message, object.variables);
 
-		object.info.push_back(onEmpty);
+		object.info.push_back(std::move(onEmpty));
 	}
 
 	if (!parameters["onGuardedMessage"].isNull())
@@ -509,8 +510,10 @@ void Rewardable::Info::configureObject(Rewardable::Configuration & object, IGame
 		onGuarded.message = loadMessage(parameters["onGuardedMessage"], TextIdentifier(objectTextID, "onGuarded"));
 		replaceTextPlaceholders(onGuarded.message, object.variables);
 
-		object.info.push_back(onGuarded);
+		object.info.push_back(std::move(onGuarded));
 	}
+
+	object.info.shrink_to_fit();
 
 	configureResetInfo(object, gameRandomizer, object.resetParameters, parameters["resetParameters"]);
 
@@ -546,7 +549,7 @@ void Rewardable::Info::configureObject(Rewardable::Configuration & object, IGame
 	}
 
 	if (object.visitMode == Rewardable::VISIT_LIMITER)
-		configureLimiter(object, gameRandomizer, cb, object.visitLimiter, parameters["visitLimiter"]);
+		configureLimiter(object, gameRandomizer, cb, object.visitLimiter.edit(), parameters["visitLimiter"]);
 
 }
 

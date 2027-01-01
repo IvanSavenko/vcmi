@@ -1893,7 +1893,7 @@ TEST_F(MapObjectVisitTest, rewardInterruptedByALevelUpIsFinishedFromTheVisitStat
 	// the recorded state grants nothing.
 	ASSERT_FALSE(pandora->configuration.info.empty());
 	pandora->configuration.info.push_back(pandora->configuration.info.at(0));
-	pandora->configuration.info.at(0).limiter.heroLevel = 99; // out of reach
+	pandora->configuration.info.at(0).limiter.edit().heroLevel = 99; // out of reach
 
 	auto & reward = pandora->configuration.info.at(1).reward;
 	reward.heroExperience = 5000;
@@ -2798,7 +2798,7 @@ TEST_F(MapObjectVisitTest, aBuildingRewardInterruptedByALevelUpResumesTheBuildin
 	auto & info = building->configuration.info;
 	ASSERT_FALSE(info.empty());
 	info.push_back(info.at(0));
-	info.at(0).limiter.heroLevel = 99; // out of reach
+	info.at(0).limiter.edit().heroLevel = 99; // out of reach
 
 	auto & reward = info.at(1).reward;
 	reward.heroExperience = 5000;

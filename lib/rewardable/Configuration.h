@@ -88,7 +88,7 @@ struct ResetInfo
 
 struct VisitInfo
 {
-	Limiter limiter;
+	LazyValue<Limiter> limiter;
 	Reward reward;
 
 	/// Message that will be displayed on granting of this reward, if not empty
@@ -162,7 +162,7 @@ struct DLL_LINKAGE Configuration
 	Rewardable::Variables variables;
 
 	/// Limiter that will be used to determine that object is visited. Only if visit mode is set to "limiter"
-	Rewardable::Limiter visitLimiter;
+	LazyValue<Rewardable::Limiter> visitLimiter;
 
 	std::string guardsLayout;
 

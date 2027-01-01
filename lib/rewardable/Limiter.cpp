@@ -61,6 +61,7 @@ bool operator==(const Rewardable::Limiter & l, const Rewardable::Limiter & r)
 	&& l.spells == r.spells
 	&& l.canLearnSpells == r.canLearnSpells
 	&& l.creatures == r.creatures
+	&& l.canReceiveCreatures == r.canReceiveCreatures
 	&& l.heroes == r.heroes
 	&& l.heroClasses == r.heroClasses
 	&& l.players == r.players

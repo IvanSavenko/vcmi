@@ -74,7 +74,8 @@ void Rewardable::ResetInfo::serializeJson(JsonSerializeFormat & handler)
 
 void Rewardable::VisitInfo::serializeJson(JsonSerializeFormat & handler)
 {
-	handler.serializeStruct("limiter", limiter);
+	handler.serializeStruct("limiter", limiter.edit());
+	limiter.trim();
 	handler.serializeStruct("reward", reward);
 	handler.serializeStruct("message", message);
 	handler.serializeInt("visitType", visitType);

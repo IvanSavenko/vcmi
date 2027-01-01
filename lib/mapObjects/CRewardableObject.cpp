@@ -161,7 +161,7 @@ bool CRewardableObject::wasVisitedBefore(const CGHeroInstance * contextHero) con
 		case Rewardable::VISIT_HERO:
 			return contextHero->visitedObjects.count(ObjectInstanceID(id));
 		case Rewardable::VISIT_LIMITER:
-			return configuration.visitLimiter.heroAllowed(contextHero);
+			return configuration.visitLimiter->heroAllowed(contextHero);
 		default:
 			return false;
 	}
@@ -200,7 +200,7 @@ bool CRewardableObject::wasVisited(const CGHeroInstance * h) const
 		case Rewardable::VISIT_HERO:
 			return h->visitedObjects.count(ObjectInstanceID(id));
 		case Rewardable::VISIT_LIMITER:
-			return wasScouted(h->getOwner()) && configuration.visitLimiter.heroAllowed(h);
+			return wasScouted(h->getOwner()) && configuration.visitLimiter->heroAllowed(h);
 		default:
 			return wasVisited(h->getOwner());
 	}

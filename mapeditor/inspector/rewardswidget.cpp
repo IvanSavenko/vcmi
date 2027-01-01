@@ -257,74 +257,75 @@ void RewardsWidget::saveCurrentVisitInfo(int index)
 	else
 		vinfo.message = MetaString::createFromTextID(mapRegisterLocalizedString("map", map, TextIdentifier("reward", object.instanceName, "info", index, "message"), ui->rewardMessage->text().toStdString()));
 	
-	vinfo.limiter.dayOfWeek = ui->lDayOfWeek->currentIndex();
-	vinfo.limiter.daysPassed = ui->lDaysPassed->value();
-	vinfo.limiter.heroLevel = ui->lHeroLevel->value();
-	vinfo.limiter.heroExperience = ui->lHeroExperience->value();
-	vinfo.limiter.manaPoints = ui->lManaPoints->value();
-	vinfo.limiter.manaPercentage = ui->lManaPercentage->value();
-	vinfo.limiter.primary.resize(4);
-	vinfo.limiter.primary[0] = ui->lAttack->value();
-	vinfo.limiter.primary[1] = ui->lDefence->value();
-	vinfo.limiter.primary[2] = ui->lPower->value();
-	vinfo.limiter.primary[3] = ui->lKnowledge->value();
+	auto & limiter = vinfo.limiter.edit();
+	limiter.dayOfWeek = ui->lDayOfWeek->currentIndex();
+	limiter.daysPassed = ui->lDaysPassed->value();
+	limiter.heroLevel = ui->lHeroLevel->value();
+	limiter.heroExperience = ui->lHeroExperience->value();
+	limiter.manaPoints = ui->lManaPoints->value();
+	limiter.manaPercentage = ui->lManaPercentage->value();
+	limiter.primary.resize(4);
+	limiter.primary[0] = ui->lAttack->value();
+	limiter.primary[1] = ui->lDefence->value();
+	limiter.primary[2] = ui->lPower->value();
+	limiter.primary[3] = ui->lKnowledge->value();
 	for(int i = 0; i < ui->lResources->rowCount(); ++i)
 	{
 		if(auto * widget = qobject_cast<QSpinBox*>(ui->lResources->cellWidget(i, 1)))
-			vinfo.limiter.resources[i] = widget->value();
+			limiter.resources[i] = widget->value();
 	}
 	
-	vinfo.limiter.artifacts.clear();
+	limiter.artifacts.clear();
 	for(int i = 0; i < ui->lArtifacts->count(); ++i)
 	{
 		if(ui->lArtifacts->item(i)->checkState() == Qt::Checked)
-			vinfo.limiter.artifacts.push_back(LIBRARY->artifacts()->getByIndex(i)->getId());
+			limiter.artifacts.push_back(LIBRARY->artifacts()->getByIndex(i)->getId());
 	}
-	vinfo.limiter.spells.clear();
+	limiter.spells.clear();
 	for(int i = 0; i < ui->lSpells->count(); ++i)
 	{
 		if(ui->lSpells->item(i)->checkState() == Qt::Checked)
-			vinfo.limiter.spells.push_back(LIBRARY->spells()->getByIndex(i)->getId());
+			limiter.spells.push_back(LIBRARY->spells()->getByIndex(i)->getId());
 	}
 	
-	vinfo.limiter.secondary.clear();
+	limiter.secondary.clear();
 	for(int i = 0; i < ui->lSkills->rowCount(); ++i)
 	{
 		if(auto * widget = qobject_cast<QComboBox*>(ui->lSkills->cellWidget(i, 1)))
 		{
 			if(widget->currentIndex() > 0)
-				vinfo.limiter.secondary[LIBRARY->skills()->getByIndex(i)->getId()] = widget->currentIndex();
+				limiter.secondary[LIBRARY->skills()->getByIndex(i)->getId()] = widget->currentIndex();
 		}
 	}
 	
-	vinfo.limiter.creatures.clear();
+	limiter.creatures.clear();
 	for(int i = 0; i < ui->lCreatures->rowCount(); ++i)
 	{
 		int index = ui->lCreatures->item(i, 0)->data(Qt::UserRole).toInt();
 		if(auto * widget = qobject_cast<QSpinBox*>(ui->lCreatures->cellWidget(i, 1)))
 			if(widget->value())
-				vinfo.limiter.creatures.emplace_back(LIBRARY->creatures()->getByIndex(index)->getId(), widget->value());
+				limiter.creatures.emplace_back(LIBRARY->creatures()->getByIndex(index)->getId(), widget->value());
 	}
 	
-	vinfo.limiter.heroes.clear();
+	limiter.heroes.clear();
 	for(int i = 0; i < ui->lHeroes->count(); ++i)
 	{
 		if(ui->lHeroes->item(i)->checkState() == Qt::Checked)
-			vinfo.limiter.heroes.emplace_back(ui->lHeroes->item(i)->data(Qt::UserRole).toInt());
+			limiter.heroes.emplace_back(ui->lHeroes->item(i)->data(Qt::UserRole).toInt());
 	}
 	
-	vinfo.limiter.heroClasses.clear();
+	limiter.heroClasses.clear();
 	for(int i = 0; i < ui->lHeroClasses->count(); ++i)
 	{
 		if(ui->lHeroClasses->item(i)->checkState() == Qt::Checked)
-			vinfo.limiter.heroClasses.emplace_back(ui->lHeroClasses->item(i)->data(Qt::UserRole).toInt());
+			limiter.heroClasses.emplace_back(ui->lHeroClasses->item(i)->data(Qt::UserRole).toInt());
 	}
 	
-	vinfo.limiter.players.clear();
+	limiter.players.clear();
 	for(int i = 0; i < ui->lPlayers->count(); ++i)
 	{
 		if(ui->lPlayers->item(i)->checkState() == Qt::Checked)
-			vinfo.limiter.players.emplace_back(ui->lPlayers->item(i)->data(Qt::UserRole).toInt());
+			limiter.players.emplace_back(ui->lPlayers->item(i)->data(Qt::UserRole).toInt());
 	}
 }
 
@@ -340,33 +341,34 @@ void RewardsWidget::loadCurrentVisitInfo(int index)
 	rewardWidget->loadReward(&vinfo.reward);
 	ui->rewardMessage->setText(QString::fromStdString(vinfo.message.toString(&Translator::instance())));
 	
-	ui->lDayOfWeek->setCurrentIndex(vinfo.limiter.dayOfWeek);
-	ui->lDaysPassed->setValue(vinfo.limiter.daysPassed);
-	ui->lHeroLevel->setValue(vinfo.limiter.heroLevel);
-	ui->lHeroExperience->setValue(vinfo.limiter.heroExperience);
-	ui->lManaPoints->setValue(vinfo.limiter.manaPoints);
-	ui->lManaPercentage->setValue(vinfo.limiter.manaPercentage);
-	ui->lAttack->setValue(vinfo.limiter.primary[0]);
-	ui->lDefence->setValue(vinfo.limiter.primary[1]);
-	ui->lPower->setValue(vinfo.limiter.primary[2]);
-	ui->lKnowledge->setValue(vinfo.limiter.primary[3]);
+	const auto & limiter = *vinfo.limiter;
+	ui->lDayOfWeek->setCurrentIndex(limiter.dayOfWeek);
+	ui->lDaysPassed->setValue(limiter.daysPassed);
+	ui->lHeroLevel->setValue(limiter.heroLevel);
+	ui->lHeroExperience->setValue(limiter.heroExperience);
+	ui->lManaPoints->setValue(limiter.manaPoints);
+	ui->lManaPercentage->setValue(limiter.manaPercentage);
+	ui->lAttack->setValue(limiter.primary[0]);
+	ui->lDefence->setValue(limiter.primary[1]);
+	ui->lPower->setValue(limiter.primary[2]);
+	ui->lKnowledge->setValue(limiter.primary[3]);
 	for(int i = 0; i < ui->lResources->rowCount(); ++i)
 	{
 		if(auto * widget = qobject_cast<QSpinBox*>(ui->lResources->cellWidget(i, 1)))
-			widget->setValue(vinfo.limiter.resources[i]);
+			widget->setValue(limiter.resources[i]);
 	}
 	
-	for(auto i : vinfo.limiter.artifacts)
+	for(auto i : limiter.artifacts)
 		ui->lArtifacts->item(LIBRARY->artifacts()->getById(i)->getIndex())->setCheckState(Qt::Checked);
-	for(auto i : vinfo.limiter.spells)
+	for(auto i : limiter.spells)
 		ui->lArtifacts->item(LIBRARY->spells()->getById(i)->getIndex())->setCheckState(Qt::Checked);
-	for(auto & i : vinfo.limiter.secondary)
+	for(auto & i : limiter.secondary)
 	{
 		int index = LIBRARY->skills()->getById(i.first)->getIndex();
 		if(auto * widget = qobject_cast<QComboBox*>(ui->lSkills->cellWidget(index, 1)))
 			widget->setCurrentIndex(i.second);
 	}
-	for(auto & i : vinfo.limiter.creatures)
+	for(auto & i : limiter.creatures)
 	{
 		int index = i.getType()->getIndex();
 		ui->lCreatureId->setCurrentIndex(index);
@@ -374,7 +376,7 @@ void RewardsWidget::loadCurrentVisitInfo(int index)
 		onCreatureAdd(ui->lCreatures, ui->lCreatureId, ui->lCreatureAmount);
 	}
 	
-	for(auto & i : vinfo.limiter.heroes)
+	for(auto & i : limiter.heroes)
 	{
 		for(int e = 0; e < ui->lHeroes->count(); ++e)
 		{
@@ -385,7 +387,7 @@ void RewardsWidget::loadCurrentVisitInfo(int index)
 			}
 		}
 	}
-	for(auto & i : vinfo.limiter.heroClasses)
+	for(auto & i : limiter.heroClasses)
 	{
 		for(int e = 0; e < ui->lHeroClasses->count(); ++e)
 		{
@@ -396,7 +398,7 @@ void RewardsWidget::loadCurrentVisitInfo(int index)
 			}
 		}
 	}
-	for(auto & i : vinfo.limiter.players)
+	for(auto & i : limiter.players)
 	{
 		for(int e = 0; e < ui->lPlayers->count(); ++e)
 		{
