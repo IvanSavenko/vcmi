@@ -66,6 +66,7 @@ void GameConnection::sendPack(const CPack & pack)
 	logNetwork->trace("Sending a pack of type %s", typeid(pack).name());
 
 	connectionPtr->sendPacket(serializer->getBuffer());
+	serializer->clear();
 }
 
 std::unique_ptr<CPack> GameConnection::retrievePack(const std::vector<std::byte> & data)

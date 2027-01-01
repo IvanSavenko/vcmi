@@ -48,6 +48,12 @@ public:
 	{
 		// clear() keeps buckets allocated for the game state and resets all of them on every call
 		savedPointers = decltype(savedPointers)();
+		// game state that is sent on start takes megabytes and has thousands of unique strings, regular packs need far less
+		if(buffer.capacity() > maxKeptCapacity)
+		{
+			buffer = std::vector<std::byte>();
+			savedStrings = decltype(savedStrings)();
+		}
 		buffer.clear();
 	}
 
@@ -73,9 +79,12 @@ private:
 	// unordered_map: only ever looked up / inserted by key, never iterated,
 	// so hash-map lookup (O(1) avg) is a safe drop-in win over the O(log n) tree lookup.
 	std::unordered_map<std::string, uint32_t> savedStrings;
+	/// Strings written in full so far. Receiver numbers all of them, including those already forgotten here
+	int32_t writtenStrings = 0;
 	std::unordered_map<const Serializeable*, uint32_t> savedPointers;
 	std::vector<std::byte> buffer;
 
+	static constexpr size_t maxKeptCapacity = 64 * 1024;
 	static constexpr bool trackSerializedPointers = true;
 
 	template<typename Handler>
@@ -256,6 +265,14 @@ private:
 		for(uint32_t i = 0; i < length; i++)
 			save(data[i]);
 	}
+	template<typename T, typename Options>
+	void save(const boost::container::vector<T, void, Options> & data)
+	{
+		uint32_t length = data.size();
+		*this & length;
+		for(uint32_t i = 0; i < length; i++)
+			save(data[i]);
+	}
 	template<typename T, size_t N>
 	void save(const boost::container::small_vector<T, N> & data)
 	{
@@ -265,14 +282,6 @@ private:
 			save(data[i]);
 	}
 
-	template<typename T, typename Options>
-	void save(const boost::container::vector<T, void, Options> & data)
-	{
-		uint32_t length = data.size();
-		*this & length;
-		for(uint32_t i = 0; i < length; i++)
-			save(data[i]);
-	}
 	template<typename T, size_t N>
 	void save(const std::array<T, N> & data)
 	{
@@ -312,7 +321,8 @@ private:
 			this->write(static_cast<const void *>(data.data()), data.size());
 
 			// -1, -2...
-			int32_t newStringID = -1 - savedStrings.size();
+			int32_t newStringID = -1 - writtenStrings;
+			++writtenStrings;
 
 			savedStrings[data] = newStringID;
 		}

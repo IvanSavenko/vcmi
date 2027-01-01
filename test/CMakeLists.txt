@@ -63,6 +63,7 @@ set(test_SRCS
 		../launcher/firstLaunch/datamigration.cpp
 
 		serializer/BattleActionSerializationTest.cpp
+		serializer/BinarySerializerTest.cpp
 		serializer/SaveFileTest.cpp
 
 		map/CMapEditManagerTest.cpp
