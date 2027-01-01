@@ -54,8 +54,8 @@ MetaString MetaString::createFromName(const GameResID& id)
 
 void MetaString::appendLocalString(EMetaText type, ui32 serial)
 {
-	message.push_back(EMessage::APPEND_LOCAL_STRING);
-	localStrings.emplace_back(type, serial);
+	content.edit().message.push_back(EMessage::APPEND_LOCAL_STRING);
+	content.edit().localStrings.emplace_back(type, serial);
 }
 
 void MetaString::appendRawString(const std::string & value)
@@ -63,8 +63,8 @@ void MetaString::appendRawString(const std::string & value)
 	// appending nothing has to leave no trace, so that emptiness can be told from the ops alone
 	if (!value.empty())
 	{
-		message.push_back(EMessage::APPEND_RAW_STRING);
-		exactStrings.push_back(value);
+		content.edit().message.push_back(EMessage::APPEND_RAW_STRING);
+		content.edit().exactStrings.push_back(value);
 	}
 }
 
@@ -72,8 +72,8 @@ void MetaString::appendTextID(const std::string & value)
 {
 	if (!value.empty())
 	{
-		message.push_back(EMessage::APPEND_TEXTID_STRING);
-		stringsTextID.push_back(value);
+		content.edit().message.push_back(EMessage::APPEND_TEXTID_STRING);
+		content.edit().stringsTextID.push_back(value);
 	}
 }
 
@@ -84,40 +84,43 @@ void MetaString::appendTextID(const std::string & prefix, int index)
 
 void MetaString::appendNumber(int64_t value)
 {
-	message.push_back(EMessage::APPEND_NUMBER);
-	numbers.push_back(value);
+	content.edit().message.push_back(EMessage::APPEND_NUMBER);
+	content.edit().numbers.push_back(value);
 }
 
 void MetaString::appendEOL()
 {
-	message.push_back(EMessage::APPEND_EOL);
+	content.edit().message.push_back(EMessage::APPEND_EOL);
 }
 
 void MetaString::append(const MetaString & other)
 {
-	vstd::concatenate(message, other.message);
-	vstd::concatenate(localStrings, other.localStrings);
-	vstd::concatenate(exactStrings, other.exactStrings);
-	vstd::concatenate(stringsTextID, other.stringsTextID);
-	vstd::concatenate(numbers, other.numbers);
+	if(other.empty())
+		return;
+
+	vstd::concatenate(content.edit().message, other.content->message);
+	vstd::concatenate(content.edit().localStrings, other.content->localStrings);
+	vstd::concatenate(content.edit().exactStrings, other.content->exactStrings);
+	vstd::concatenate(content.edit().stringsTextID, other.content->stringsTextID);
+	vstd::concatenate(content.edit().numbers, other.content->numbers);
 }
 
 void MetaString::replaceLocalString(EMetaText type, ui32 serial)
 {
-	message.push_back(EMessage::REPLACE_LOCAL_STRING);
-	localStrings.emplace_back(type, serial);
+	content.edit().message.push_back(EMessage::REPLACE_LOCAL_STRING);
+	content.edit().localStrings.emplace_back(type, serial);
 }
 
 void MetaString::replaceRawString(const std::string &txt)
 {
-	message.push_back(EMessage::REPLACE_RAW_STRING);
-	exactStrings.push_back(txt);
+	content.edit().message.push_back(EMessage::REPLACE_RAW_STRING);
+	content.edit().exactStrings.push_back(txt);
 }
 
 void MetaString::replaceTextID(const std::string & value)
 {
-	message.push_back(EMessage::REPLACE_TEXTID_STRING);
-	stringsTextID.push_back(value);
+	content.edit().message.push_back(EMessage::REPLACE_TEXTID_STRING);
+	content.edit().stringsTextID.push_back(value);
 }
 
 void MetaString::replaceTextID(const std::string & prefix, int index)
@@ -127,56 +130,52 @@ void MetaString::replaceTextID(const std::string & prefix, int index)
 
 void MetaString::replaceNumber(int64_t txt)
 {
-	message.push_back(EMessage::REPLACE_NUMBER);
-	numbers.push_back(txt);
+	content.edit().message.push_back(EMessage::REPLACE_NUMBER);
+	content.edit().numbers.push_back(txt);
 }
 
 void MetaString::replacePositiveNumber(int64_t txt)
 {
-	message.push_back(EMessage::REPLACE_POSITIVE_NUMBER);
-	numbers.push_back(txt);
+	content.edit().message.push_back(EMessage::REPLACE_POSITIVE_NUMBER);
+	content.edit().numbers.push_back(txt);
 }
 
 void MetaString::replaceTokenTextID(const std::string & token, const std::string & value)
 {
-	message.push_back(EMessage::REPLACE_TOKEN_TEXTID);
-	exactStrings.push_back(token);
-	stringsTextID.push_back(value);
+	content.edit().message.push_back(EMessage::REPLACE_TOKEN_TEXTID);
+	content.edit().exactStrings.push_back(token);
+	content.edit().stringsTextID.push_back(value);
 }
 
 void MetaString::replaceTokenNumber(const std::string & token, int64_t value)
 {
-	message.push_back(EMessage::REPLACE_TOKEN_NUMBER);
-	exactStrings.push_back(token);
-	numbers.push_back(value);
+	content.edit().message.push_back(EMessage::REPLACE_TOKEN_NUMBER);
+	content.edit().exactStrings.push_back(token);
+	content.edit().numbers.push_back(value);
 }
 
 void MetaString::replaceTokenRawString(const std::string & token, const std::string & value)
 {
-	message.push_back(EMessage::REPLACE_TOKEN_RAW_STRING);
-	exactStrings.push_back(token);
-	exactStrings.push_back(value);
+	content.edit().message.push_back(EMessage::REPLACE_TOKEN_RAW_STRING);
+	content.edit().exactStrings.push_back(token);
+	content.edit().exactStrings.push_back(value);
 }
 
 void MetaString::clear()
 {
-	exactStrings.clear();
-	localStrings.clear();
-	stringsTextID.clear();
-	message.clear();
-	numbers.clear();
+	content.reset();
 }
 
 const std::vector<std::string> & MetaString::getTextIDs() const
 {
-	return stringsTextID;
+	return content->stringsTextID;
 }
 
 bool MetaString::empty() const
 {
 	// resolving here would need a translator the callers do not have, and for map text the static
 	// store alone cannot answer - it holds no map strings, so every check would report a failed lookup
-	return message.empty();
+	return content->message.empty();
 }
 
 std::string MetaString::getLocalString(const ITranslator * translator, const std::pair<EMetaText, ui32> & txt) const
@@ -212,41 +211,41 @@ DLL_LINKAGE std::string MetaString::toString(const ITranslator * translator) con
 	size_t textID = 0;
 	dst.clear();
 
-	for(const auto & elem : message)
+	for(const auto & elem : content->message)
 	{
 		switch(elem)
 		{
 			case EMessage::APPEND_RAW_STRING:
-				dst += exactStrings.at(exSt++);
+				dst += content->exactStrings.at(exSt++);
 				break;
 			case EMessage::APPEND_LOCAL_STRING:
-				dst += getLocalString(translator, localStrings.at(loSt++));
+				dst += getLocalString(translator, content->localStrings.at(loSt++));
 				break;
 			case EMessage::APPEND_TEXTID_STRING:
-				dst += translator->translate(stringsTextID.at(textID++));
+				dst += translator->translate(content->stringsTextID.at(textID++));
 				break;
 			case EMessage::APPEND_NUMBER:
-				dst += std::to_string(numbers.at(nums++));
+				dst += std::to_string(content->numbers.at(nums++));
 				break;
 			case EMessage::APPEND_EOL:
 				dst += '\n';
 				break;
 			case EMessage::REPLACE_RAW_STRING:
-				boost::replace_first(dst, "%s", exactStrings.at(exSt++));
+				boost::replace_first(dst, "%s", content->exactStrings.at(exSt++));
 				break;
 			case EMessage::REPLACE_LOCAL_STRING:
-				boost::replace_first(dst, "%s", getLocalString(translator, localStrings.at(loSt++)));
+				boost::replace_first(dst, "%s", getLocalString(translator, content->localStrings.at(loSt++)));
 				break;
 			case EMessage::REPLACE_TEXTID_STRING:
-				boost::replace_first(dst, "%s", translator->translate(stringsTextID.at(textID++)));
+				boost::replace_first(dst, "%s", translator->translate(content->stringsTextID.at(textID++)));
 				break;
 			case EMessage::REPLACE_NUMBER:
-				boost::replace_first(dst, "%d", std::to_string(numbers.at(nums++)));
+				boost::replace_first(dst, "%d", std::to_string(content->numbers.at(nums++)));
 				break;
 			case EMessage::REPLACE_POSITIVE_NUMBER:
 				if (dst.find("%+d") != std::string::npos)
 				{
-					int64_t value = numbers.at(nums);
+					int64_t value = content->numbers.at(nums);
 					if (value > 0)
 						boost::replace_first(dst, "%+d", '+' + std::to_string(value));
 					else
@@ -255,19 +254,19 @@ DLL_LINKAGE std::string MetaString::toString(const ITranslator * translator) con
 					nums++;
 				}
 				else
-					boost::replace_first(dst, "%d", std::to_string(numbers.at(nums++)));
+					boost::replace_first(dst, "%d", std::to_string(content->numbers.at(nums++)));
 				break;
 			case EMessage::REPLACE_TOKEN_TEXTID:
-				boost::replace_first(dst, exactStrings.at(exSt++), translator->translate(stringsTextID.at(textID++)));
+				boost::replace_first(dst, content->exactStrings.at(exSt++), translator->translate(content->stringsTextID.at(textID++)));
 				break;
 			case EMessage::REPLACE_TOKEN_NUMBER:
-				boost::replace_first(dst, exactStrings.at(exSt++), std::to_string(numbers.at(nums++)));
+				boost::replace_first(dst, content->exactStrings.at(exSt++), std::to_string(content->numbers.at(nums++)));
 				break;
 			case EMessage::REPLACE_TOKEN_RAW_STRING:
 			{
 				// token and value share one vector, so the reads must be sequenced
-				const std::string & token = exactStrings.at(exSt++);
-				boost::replace_first(dst, token, exactStrings.at(exSt++));
+				const std::string & token = content->exactStrings.at(exSt++);
+				boost::replace_first(dst, token, content->exactStrings.at(exSt++));
 				break;
 			}
 			default:
@@ -290,8 +289,8 @@ DLL_LINKAGE std::string MetaString::buildList(const ITranslator * translator, co
 	};
 
 	size_t lastEntry = 0;
-	for(size_t i = 0; i < message.size(); ++i)
-		if(isListEntry(message.at(i)))
+	for(size_t i = 0; i < content->message.size(); ++i)
+		if(isListEntry(content->message.at(i)))
 			lastEntry = i;
 
 	size_t exSt = 0;
@@ -299,58 +298,58 @@ DLL_LINKAGE std::string MetaString::buildList(const ITranslator * translator, co
 	size_t nums = 0;
 	size_t textID = 0;
 	std::string lista;
-	for(int i = 0; i < message.size(); ++i)
+	for(int i = 0; i < content->message.size(); ++i)
 	{
-		if(i > 0 && isListEntry(message.at(i)))
+		if(i > 0 && isListEntry(content->message.at(i)))
 		{
 			if(i == lastEntry)
 				lista += translator->translate(lastSeparatorTextID);
 			else
 				lista += ", ";
 		}
-		switch(message.at(i))
+		switch(content->message.at(i))
 		{
 			case EMessage::APPEND_RAW_STRING:
-				lista += exactStrings.at(exSt++);
+				lista += content->exactStrings.at(exSt++);
 				break;
 			case EMessage::APPEND_LOCAL_STRING:
-				lista += getLocalString(translator, localStrings.at(loSt++));
+				lista += getLocalString(translator, content->localStrings.at(loSt++));
 				break;
 			case EMessage::APPEND_TEXTID_STRING:
-				lista += translator->translate(stringsTextID.at(textID++));
+				lista += translator->translate(content->stringsTextID.at(textID++));
 				break;
 			case EMessage::APPEND_NUMBER:
-				lista += std::to_string(numbers.at(nums++));
+				lista += std::to_string(content->numbers.at(nums++));
 				break;
 			case EMessage::APPEND_EOL:
 				lista += '\n';
 				break;
 			case EMessage::REPLACE_RAW_STRING:
-				lista.replace(lista.find("%s"), 2, exactStrings.at(exSt++));
+				lista.replace(lista.find("%s"), 2, content->exactStrings.at(exSt++));
 				break;
 			case EMessage::REPLACE_LOCAL_STRING:
-				lista.replace(lista.find("%s"), 2, getLocalString(translator, localStrings.at(loSt++)));
+				lista.replace(lista.find("%s"), 2, getLocalString(translator, content->localStrings.at(loSt++)));
 				break;
 			case EMessage::REPLACE_TEXTID_STRING:
-				lista.replace(lista.find("%s"), 2, translator->translate(stringsTextID.at(textID++)));
+				lista.replace(lista.find("%s"), 2, translator->translate(content->stringsTextID.at(textID++)));
 				break;
 			case EMessage::REPLACE_NUMBER:
-				lista.replace(lista.find("%d"), 2, std::to_string(numbers.at(nums++)));
+				lista.replace(lista.find("%d"), 2, std::to_string(content->numbers.at(nums++)));
 				break;
 			case EMessage::REPLACE_TOKEN_TEXTID:
-				boost::replace_first(lista, exactStrings.at(exSt++), translator->translate(stringsTextID.at(textID++)));
+				boost::replace_first(lista, content->exactStrings.at(exSt++), translator->translate(content->stringsTextID.at(textID++)));
 				break;
 			case EMessage::REPLACE_TOKEN_NUMBER:
-				boost::replace_first(lista, exactStrings.at(exSt++), std::to_string(numbers.at(nums++)));
+				boost::replace_first(lista, content->exactStrings.at(exSt++), std::to_string(content->numbers.at(nums++)));
 				break;
 			case EMessage::REPLACE_TOKEN_RAW_STRING:
 			{
-				const std::string & token = exactStrings.at(exSt++);
-				boost::replace_first(lista, token, exactStrings.at(exSt++));
+				const std::string & token = content->exactStrings.at(exSt++);
+				boost::replace_first(lista, token, content->exactStrings.at(exSt++));
 				break;
 			}
 			default:
-				logGlobal->error("MetaString processing error! Received message of type %d", int(message.at(i)));
+				logGlobal->error("MetaString processing error! Received message of type %d", int(content->message.at(i)));
 		}
 	}
 	return lista;
@@ -358,7 +357,7 @@ DLL_LINKAGE std::string MetaString::buildList(const ITranslator * translator, co
 
 bool MetaString::operator == (const MetaString & other) const
 {
-	return message == other.message && localStrings == other.localStrings && exactStrings == other.exactStrings && stringsTextID == other.stringsTextID && numbers == other.numbers;
+	return *content == *other.content;
 }
 
 void MetaString::jsonSerialize(JsonNode & dest) const
@@ -369,35 +368,35 @@ void MetaString::jsonSerialize(JsonNode & dest) const
 	JsonNode jsonStringsTextID;
 	JsonNode jsonNumbers;
 
-	for (const auto & entry : message )
+	for (const auto & entry : content->message )
 	{
 		JsonNode value;
 		value.Float() = static_cast<int>(entry);
 		jsonMessage.Vector().push_back(value);
 	}
 
-	for (const auto & entry : localStrings )
+	for (const auto & entry : content->localStrings )
 	{
 		JsonNode value;
 		value.Integer() = static_cast<int>(entry.first) * 10000 + entry.second;
 		jsonLocalStrings.Vector().push_back(value);
 	}
 
-	for (const auto & entry : exactStrings )
+	for (const auto & entry : content->exactStrings )
 	{
 		JsonNode value;
 		value.String() = entry;
 		jsonExactStrings.Vector().push_back(value);
 	}
 
-	for (const auto & entry : stringsTextID )
+	for (const auto & entry : content->stringsTextID )
 	{
 		JsonNode value;
 		value.String() = entry;
 		jsonStringsTextID.Vector().push_back(value);
 	}
 
-	for (const auto & entry : numbers )
+	for (const auto & entry : content->numbers )
 	{
 		JsonNode value;
 		value.Integer() = entry;
@@ -426,19 +425,19 @@ void MetaString::jsonDeserialize(const JsonNode & source)
 	}
 
 	for (const auto & entry : source["message"].Vector() )
-		message.push_back(static_cast<EMessage>(entry.Integer()));
+		content.edit().message.push_back(static_cast<EMessage>(entry.Integer()));
 
 	for (const auto & entry : source["localStrings"].Vector() )
-		localStrings.push_back({ static_cast<EMetaText>(entry.Integer() / 10000), entry.Integer() % 10000 });
+		content.edit().localStrings.push_back({ static_cast<EMetaText>(entry.Integer() / 10000), entry.Integer() % 10000 });
 
 	for (const auto & entry : source["exactStrings"].Vector() )
-		exactStrings.push_back(entry.String());
+		content.edit().exactStrings.push_back(entry.String());
 
 	for (const auto & entry : source["stringsTextID"].Vector() )
-		stringsTextID.push_back(entry.String());
+		content.edit().stringsTextID.push_back(entry.String());
 
 	for (const auto & entry : source["numbers"].Vector() )
-		numbers.push_back(entry.Integer());
+		content.edit().numbers.push_back(entry.Integer());
 }
 
 void MetaString::serializeJson(JsonSerializeFormat & handler)

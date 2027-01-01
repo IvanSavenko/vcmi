@@ -9,6 +9,8 @@
  */
 #pragma once
 
+#include "../LazyValue.h"
+
 #include <vcmi/scripting/ApiTags.h>
 
 class JsonNode;
@@ -58,12 +60,34 @@ private:
 		REPLACE_TOKEN_RAW_STRING
 	};
 
-	std::vector<EMessage> message;
+	struct Content
+	{
+		std::vector<EMessage> message;
 
-	std::vector<std::pair<EMetaText,ui32> > localStrings;
-	std::vector<std::string> exactStrings;
-	std::vector<std::string> stringsTextID;
-	std::vector<int64_t> numbers;
+		std::vector<std::pair<EMetaText,ui32> > localStrings;
+		std::vector<std::string> exactStrings;
+		std::vector<std::string> stringsTextID;
+		std::vector<int64_t> numbers;
+
+		bool empty() const
+		{
+			return message.empty();
+		}
+
+		bool operator == (const Content & other) const = default;
+
+		template <typename Handler> void serialize(Handler & h)
+		{
+			h & exactStrings;
+			h & localStrings;
+			h & stringsTextID;
+			h & message;
+			h & numbers;
+		}
+	};
+
+	/// Most of strings that are stored in game state are empty
+	LazyValue<Content> content;
 
 	std::string getLocalString(const ITranslator * translator, const std::pair<EMetaText, ui32> & txt) const;
 
@@ -160,10 +184,6 @@ public:
 
 	template <typename Handler> void serialize(Handler & h)
 	{
-		h & exactStrings;
-		h & localStrings;
-		h & stringsTextID;
-		h & message;
-		h & numbers;
+		h & content;
 	}
 };
