@@ -301,6 +301,8 @@ protected:
 	std::set<FactionID> bannedTownTypes;
 	std::set<FactionID> monsterTypes;
 	std::set<FactionID> bannedMonsters;
+	/// Template does not limit monsters. Full list is not stored, as it is the same in most of zones
+	bool allMonsterTypes = false;
 
 	std::map<GameResID, ui16> mines; //obligatory mines to spawn in this zone
 

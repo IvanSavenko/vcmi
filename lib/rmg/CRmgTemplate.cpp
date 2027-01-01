@@ -293,10 +293,13 @@ void ZoneOptions::setTownTypes(const std::set<FactionID> & value)
 void ZoneOptions::setMonsterTypes(const std::set<FactionID> & value)
 {
 	monsterTypes = value;
+	allMonsterTypes = false;
 }
 
 std::set<FactionID> ZoneOptions::getMonsterTypes() const
 {
+	if(allMonsterTypes)
+		return vstd::difference(LIBRARY->townh->getAllowedFactions(false), bannedMonsters);
 	return vstd::difference(monsterTypes, bannedMonsters);
 }
 
@@ -1202,7 +1205,7 @@ void CRmgTemplate::afterLoad(const GameLibrary & library)
 		auto monsterTypes = zone->getMonsterTypes();
 		if (monsterTypes.empty())
 		{
-			zone->setMonsterTypes(library.townh->getAllowedFactions(false));
+			zone->allMonsterTypes = true;
 		}
 	}
 
